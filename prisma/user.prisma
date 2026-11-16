@@ -21,6 +21,7 @@ model User {
     accountMemberships      AccountMember[]
     authoredTransactions    Transaction[]
     emailVerificationTokens EmailVerificationToken[]
+    passwordResetTokens     PasswordResetToken[]
 
     @@index([defaultAccountId])
 }

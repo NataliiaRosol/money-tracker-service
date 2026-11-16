@@ -17,8 +17,20 @@ export const loginSchema = z.object({
 });
 
 // generateToken() gives 64 chars; max just cuts off junk before hashing
+const tokenField = z.string().min(1).max(256);
+
 export const verifyEmailSchema = z.object({
-    token: z.string().min(1).max(256),
+    token: tokenField,
+});
+
+export const forgotPasswordSchema = z.object({
+    email: emailField,
+});
+
+// the same rules as on register: it's a new password
+export const resetPasswordSchema = z.object({
+    token: tokenField,
+    password: passwordField,
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

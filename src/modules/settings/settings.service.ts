@@ -51,7 +51,7 @@ export async function setDefaultAccount(userId: string, data: SetDefaultAccountI
     return toPublicUser(user);
 }
 
-export async function changeEmail(userId: string, data: ChangeEmailInput) {
+export async function changeEmail(userId: string, sessionId: string, data: ChangeEmailInput) {
     const user = await findUser(userId);
     // password goes first, so without it you can't probe which emails are registered
     await verifyCurrentPassword(user, data.currentPassword);
@@ -62,11 +62,22 @@ export async function changeEmail(userId: string, data: ChangeEmailInput) {
     const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
     if (existing) throw AppError.conflict('User with this email already exists');
 
-    const updated = await prisma.user.update({
-        where: { id: userId },
-        // the new address hasn't been confirmed
-        data: { email: data.email, emailVerifiedAt: null },
-    });
+    const [updated] = await prisma.$transaction([
+        prisma.user.update({
+            where: { id: userId },
+            // the new address hasn't been confirmed
+            data: { email: data.email, emailVerifiedAt: null },
+        }),
+        // reset links sent to the old address must stop working:
+        // whoever can read that inbox must not get back into the account
+        prisma.passwordResetToken.deleteMany({ where: { userId } }),
+        // log out every other device, like changePassword: the email is the login and the way to
+        // recover the account, so changing it is just as sensitive. The current session stays
+        prisma.session.updateMany({
+            where: { userId, id: { not: sessionId }, revokedAt: null },
+            data: { revokedAt: new Date() },
+        }),
+    ]);
 
     // also invalidates links sent to the old address
     await trySendVerificationEmail(updated);
@@ -89,5 +100,7 @@ export async function changePassword(userId: string, sessionId: string, data: Ch
             where: { userId, id: { not: sessionId }, revokedAt: null },
             data: { revokedAt: new Date() },
         }),
+        // a pending "forgot password" link is stale now that the password was changed
+        prisma.passwordResetToken.deleteMany({ where: { userId } }),
     ]);
 }

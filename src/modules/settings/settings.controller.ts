@@ -17,7 +17,7 @@ export async function setDefaultAccountController(req: Request, res: Response) {
 
 export async function changeEmailController(req: Request, res: Response) {
     const data = changeEmailSchema.parse(req.body);
-    const user = await changeEmail(req.userId, data);
+    const user = await changeEmail(req.userId, req.sessionId, data);
     res.status(200).json({ success: true, data: user });
 }
 

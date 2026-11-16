@@ -46,3 +46,21 @@ export const emailSendLimiter = rateLimit({
     skipFailedRequests: true,
     keyGenerator: (req) => req.userId,
 });
+
+// "forgot password" is public and sends emails, so it's limited twice.
+// By IP: one client can't send links to lots of different addresses
+export const passwordResetIpLimiter = rateLimit({
+    ...baseOptions,
+    windowMs: HOUR,
+    limit: 10,
+});
+
+// by email: one inbox can't be flooded from many IPs. Every request counts — the endpoint answers 204
+// even for unknown emails, so success/failure means nothing here. It runs before zod, so the address
+// is normalized by hand the same way as emailField, otherwise "A@x.com" and "a@x.com" would be separate keys
+export const passwordResetEmailLimiter = rateLimit({
+    ...baseOptions,
+    windowMs: HOUR,
+    limit: 3,
+    keyGenerator: (req) => String(req.body?.email ?? '').trim().toLowerCase(),
+});

@@ -10,6 +10,10 @@ export async function cleanupExpired() {
         where: { expiresAt: { lt: now } },
     });
 
+    const resetTokens = await prisma.passwordResetToken.deleteMany({
+        where: { expiresAt: { lt: now } },
+    });
+
     const sessions = await prisma.session.deleteMany({
         where: {
             OR: [
@@ -20,5 +24,7 @@ export async function cleanupExpired() {
         },
     });
 
-    console.log(`[cleanup] removed ${tokens.count} verification tokens, ${sessions.count} sessions`);
+    console.log(
+        `[cleanup] removed ${tokens.count} verification tokens, ${resetTokens.count} password reset tokens, ${sessions.count} sessions`,
+    );
 }
