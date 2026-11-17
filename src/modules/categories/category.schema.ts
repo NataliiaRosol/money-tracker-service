@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { CategoryType } from '../../generated/prisma/enums.js';
 import { CATEGORY_ICONS } from './category.icons.js';
 
-const name = z.string().trim().min(1, 'Name is required').max(50, 'Max 50 characters');
-const icon = z.enum(CATEGORY_ICONS);
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be in #RRGGBB format');
+// .meta() only adds examples for Swagger, validation doesn't change
+const name = z.string().trim().min(1, 'Name is required').max(50, 'Max 50 characters').meta({ example: 'Продукти' });
+const icon = z.enum(CATEGORY_ICONS).meta({ description: 'Lucide icon name (https://lucide.dev/icons)' });
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be in #RRGGBB format').meta({ example: '#22c55e' });
 
 // POST /categories — body
 export const createCategorySchema = z.object({

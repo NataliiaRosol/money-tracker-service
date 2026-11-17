@@ -1,9 +1,9 @@
 import z from "zod";
 
 // shared with settings, so registration and profile changes follow the same rules
-export const emailField = z.string().trim().toLowerCase().email();
-export const passwordField = z.string().min(8).max(128); // rules for a new password
-export const nameField = z.string().trim().min(1).max(100);
+export const emailField = z.string().trim().toLowerCase().email().meta({ example: 'user@example.com' });
+export const passwordField = z.string().min(8).max(128).meta({ example: 'password123' }); // rules for a new password
+export const nameField = z.string().trim().min(1).max(100).meta({ example: 'John Doe' });
 
 export const registerSchema = z.object({
     email: emailField,

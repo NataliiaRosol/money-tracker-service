@@ -188,9 +188,17 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
         }
     });
 
-    // a new account has no transactions yet, so the totals are known without querying
+    // a new account has no transactions yet, so the totals are known without querying.
+    // The flags too: the user just created it, and nothing sets a new account as the default
     const zero = new Prisma.Decimal(0);
-    return { ...account, balance: account.initialBalance, monthIncome: zero, monthExpense: zero };
+    return {
+        ...account,
+        balance: account.initialBalance,
+        monthIncome: zero,
+        monthExpense: zero,
+        isMine: true,
+        isDefault: false,
+    };
 }
 
 export async function updateAccount(userId: string, accountId: string, data: UpdateAccountInput) {
