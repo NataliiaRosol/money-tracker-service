@@ -58,6 +58,15 @@ async function getDefaultAccountId(userId: string) {
     return user?.defaultAccountId ?? null;
 }
 
+// only existence matters, so it stops at the first row instead of counting all of them
+async function accountHasTransactions(accountId: string) {
+    const transaction = await prisma.transaction.findFirst({
+        where: { accountId },
+        select: { id: true },
+    });
+    return transaction !== null;
+}
+
 
 export async function getAccounts(userId: string, query: ListAccountsQuery) {
     const accounts = await prisma.account.findMany({
@@ -150,9 +159,10 @@ export async function getAccountById(userId: string, accountId: string) {
         throw AppError.notFound("Account not found");
     }
 
-    const [totalsOf, defaultAccountId] = await Promise.all([
+    const [totalsOf, defaultAccountId, hasTransactions] = await Promise.all([
         getAccountTotals([account.id]),
         getDefaultAccountId(userId),
+        accountHasTransactions(account.id),
     ]);
 
     return {
@@ -160,6 +170,8 @@ export async function getAccountById(userId: string, accountId: string) {
         ...totalsOf(account),
         isMine: account.ownerId === userId,
         isDefault: account.id === defaultAccountId,
+        // the edit form unlocks the currency field only while this is false
+        hasTransactions,
     };
 }
 
@@ -198,6 +210,7 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
         monthExpense: zero,
         isMine: true,
         isDefault: false,
+        hasTransactions: false,
     };
 }
 
@@ -218,12 +231,20 @@ export async function updateAccount(userId: string, accountId: string, data: Upd
         if (duplicate) throw AppError.conflict('Account with this name already exists');
     }
 
+    // transaction amounts have no currency of their own, they're in the account's one.
+    // Changing it would silently turn e.g. 100 UAH into 100 USD.
+    // Sending the same currency is fine: the edit form may send all fields at once
+    if (data.currency !== undefined && data.currency !== account.currency && (await accountHasTransactions(accountId))) {
+        throw AppError.conflict("Currency can't be changed: the account already has transactions");
+    }
+
     await prisma.$transaction(async (tx) => {
         await tx.account.update({
             where: { id: accountId },
             data: {
                 ...(data.name !== undefined && { name: data.name }),
                 ...(data.type !== undefined && { type: data.type }),
+                ...(data.currency !== undefined && { currency: data.currency }),
                 ...(data.initialBalance !== undefined && { initialBalance: data.initialBalance }),
                 ...(data.icon !== undefined && { icon: data.icon }),
                 ...(data.color !== undefined && { color: data.color }),

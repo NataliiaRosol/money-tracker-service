@@ -10,7 +10,7 @@ import {
     updateAccountSchema,
 } from './account.schema.js';
 
-// рядок з БД + підраховані суми + прапорці — однаково для списку, одного рахунку, створення і оновлення
+// рядок з БД + підраховані суми + прапорці — для списку
 export const accountSchema = z
     .object({
         id: z.uuid(),
@@ -32,6 +32,14 @@ export const accountSchema = z
         isDefault: z.boolean().meta({ description: 'Pre-selected account for new transactions' }),
     })
     .meta({ id: 'Account' });
+
+// один рахунок, створення і оновлення — те саме + hasTransactions для форми редагування.
+// У списку його немає, щоб не робити зайвий запит по транзакціях
+const accountDetailsSchema = accountSchema
+    .extend({
+        hasTransactions: z.boolean().meta({ description: 'Account has at least one transaction. While false, currency can be changed' }),
+    })
+    .meta({ id: 'AccountDetails' });
 
 const currencyTotalsSchema = z.object({
     currency: z.enum(CURRENCIES),
@@ -79,7 +87,7 @@ export const accountPaths: ZodOpenApiPathsObject = {
                 'Назва унікальна в межах юзера без урахування регістру.',
             requestBody: { content: json(createAccountSchema) },
             responses: {
-                '201': { description: 'Created', content: json(ok(accountSchema)) },
+                '201': { description: 'Created', content: json(ok(accountDetailsSchema)) },
                 '400': errorResponse('Validation error'),
                 '401': unauthorized,
                 '409': errorResponse('Account with this name already exists'),
@@ -108,7 +116,7 @@ export const accountPaths: ZodOpenApiPathsObject = {
             summary: 'Один рахунок',
             requestParams: { path: accountIdParamsSchema },
             responses: {
-                '200': { description: 'OK', content: json(ok(accountSchema)) },
+                '200': { description: 'OK', content: json(ok(accountDetailsSchema)) },
                 '400': errorResponse('Invalid id'),
                 '401': unauthorized,
                 '404': errorResponse('Account not found'),
@@ -118,16 +126,17 @@ export const accountPaths: ZodOpenApiPathsObject = {
             tags: ['Accounts'],
             summary: 'Оновити рахунок',
             description:
-                'Потрібне хоча б одне поле. currency змінити не можна. ' +
+                'Потрібне хоча б одне поле. currency можна змінити, лише поки в рахунку немає транзакцій ' +
+                '(hasTransactions: false), інакше 409; та сама валюта проходить завжди. ' +
                 'icon або color: null їх прибирає. archived: true знімає рахунок з дефолтного.',
             requestParams: { path: accountIdParamsSchema },
             requestBody: { content: json(updateAccountSchema) },
             responses: {
-                '200': { description: 'OK', content: json(ok(accountSchema)) },
+                '200': { description: 'OK', content: json(ok(accountDetailsSchema)) },
                 '400': errorResponse('Validation error'),
                 '401': unauthorized,
                 '404': errorResponse('Account not found'),
-                '409': errorResponse('Account with this name already exists'),
+                '409': errorResponse('Account with this name already exists, or currency change on an account with transactions'),
             },
         },
         delete: {

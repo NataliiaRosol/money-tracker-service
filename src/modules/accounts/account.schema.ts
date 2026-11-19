@@ -35,11 +35,13 @@ export const createAccountSchema = z.object({
 });
 
 // PATCH /accounts/:id — body
-// currency is not editable: existing transactions are already in this currency
+// currency can be changed only while the account has no transactions (checked in the service):
+// existing transactions are already in this currency
 export const updateAccountSchema = z
     .object({
         name: name.optional(),
         type: z.enum(AccountType).optional(),
+        currency: currency.optional(),
         initialBalance: amount.optional(),
         icon: icon.nullable().optional(),
         color: color.nullable().optional(),
