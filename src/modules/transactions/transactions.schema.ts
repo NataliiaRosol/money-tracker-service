@@ -5,6 +5,7 @@ import { CategoryType } from '../../generated/prisma/enums.js';
 // Accepts a number or a string, returns a string so Prisma stores it without float rounding.
 const decimal = z
     .union([z.string().trim(), z.number()])
+    .meta({ example: '250.50' })
     .transform(String)
     .pipe(z.string().regex(/^\d{1,15}(\.\d{1,4})?$/, 'Invalid amount: max 15 digits before and 4 after the decimal point'));
 
@@ -14,18 +15,24 @@ const amount = decimal.refine((value) => Number(value) > 0, 'Amount must be grea
 // ?accountIds=a,b or ?accountIds=a&accountIds=b → ['a', 'b']; an empty value means no filter
 const uuidList = z
     .union([z.string(), z.array(z.string())])
+    .meta({ description: 'Comma-separated (?accountIds=a,b) or repeated (?accountIds=a&accountIds=b)' })
     .transform((value) => [value].flat().flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean))
     .pipe(z.array(z.uuid()))
     .transform((list) => (list.length > 0 ? list : undefined));
 
 // date is @db.Date: accept "YYYY-MM-DD" only, new Date() parses it as UTC midnight
-const date = z.iso.date('Date must be in YYYY-MM-DD format').transform((value) => new Date(value));
+// meta before transform: Swagger shows the request (input) side, which is this string
+const date = z.iso
+    .date('Date must be in YYYY-MM-DD format')
+    .meta({ example: '2026-11-16' })
+    .transform((value) => new Date(value));
 
-const description = z.string().trim().max(255, 'Max 255 characters');
+const description = z.string().trim().max(255, 'Max 255 characters').meta({ example: 'Кава з друзями' });
 
 // POST /transactions — body
 export const createTransactionSchema = z.object({
-    accountId: z.uuid(),
+    // omitted → the user's default account (PATCH /settings/default-account)
+    accountId: z.uuid().optional(),
     categoryId: z.uuid(),
     amount,
     date,
@@ -50,18 +57,24 @@ export const transactionIdParamsSchema = z.object({
     id: z.uuid(),
 });
 
+export const TRANSACTION_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
+
+export type TransactionSort = (typeof TRANSACTION_SORTS)[number];
+
 // GET /transactions?accountIds=a,b&categoryIds=c&type=EXPENSE&from=2026-11-01&to=2026-11-30
-//     &search=coffee&minAmount=100&maxAmount=500&page=1&limit=20 — query
+//     &search=coffee&minAmount=100&maxAmount=500&sort=date_desc&page=1&limit=20 — query
 // all ranges are inclusive
 export const listTransactionsQuerySchema = z
     .object({
+        // newest first by default
+        sort: z.enum(TRANSACTION_SORTS).default('date_desc'),
         accountIds: uuidList.optional(),
         categoryIds: uuidList.optional(),
         // only two types, so "both" is the same as no filter
         type: z.enum(CategoryType).optional(),
         from: date.optional(),
         to: date.optional(),
-        search: z.string().trim().max(100, 'Max 100 characters').optional(),
+        search: z.string().trim().max(100, 'Max 100 characters').meta({ description: 'Search in description, case-insensitive' }).optional(),
         minAmount: decimal.optional(),
         maxAmount: decimal.optional(),
         page: z.coerce.number().int().min(1).default(1),

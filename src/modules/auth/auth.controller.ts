@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
-import { loginSchema, registerSchema } from "./auth.schemas.js";
+import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, verifyEmailSchema } from "./auth.schemas.js";
 import { getCurrentUser, login, logout, refresh, register, type SessionMeta } from "./auth.service.js";
+import { resendVerificationEmail, verifyEmail } from "./emailVerification.service.js";
+import { requestPasswordReset, resetPassword } from "./passwordReset.service.js";
 import { clearRefreshCookie, REFRESH_COOKIE, setRefreshCookie } from "./tokens.js";
 
 
@@ -45,5 +47,35 @@ export async function logoutController(req: Request, res: Response) {
     await logout(getRefreshToken(req));
     clearRefreshCookie(res);
 
+    res.status(204).send();
+}
+
+// 204 without the user: the endpoint is public, the link may be opened where nobody is logged in.
+// A logged-in frontend refetches /me to see emailVerifiedAt
+export async function verifyEmailController(req: Request, res: Response) {
+    const { token } = verifyEmailSchema.parse(req.body);
+    await verifyEmail(token);
+    res.status(204).send();
+}
+
+export async function resendVerificationController(req: Request, res: Response) {
+    await resendVerificationEmail(req.userId);
+    res.status(204).send();
+}
+
+// always 204, registered email or not — see requestPasswordReset.
+// The frontend shows "if this email is registered, we've sent a link"
+export async function forgotPasswordController(req: Request, res: Response) {
+    const { email } = forgotPasswordSchema.parse(req.body);
+    await requestPasswordReset(email);
+    res.status(204).send();
+}
+
+// no auto-login: every session was just revoked, the frontend sends the user to the login page.
+// The refresh cookie (if this browser has one) belongs to a revoked session now, so it goes too
+export async function resetPasswordController(req: Request, res: Response) {
+    const { token, password } = resetPasswordSchema.parse(req.body);
+    await resetPassword(token, password);
+    clearRefreshCookie(res);
     res.status(204).send();
 }
