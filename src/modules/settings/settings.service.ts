@@ -1,5 +1,6 @@
 import { AppError } from '../../errors/AppError.js';
 import type { User } from '../../generated/prisma/client.js';
+import type { Language } from '../../lib/i18n.js';
 import { prisma } from '../../lib/prisma.js';
 import { toPublicUser } from '../auth/auth.service.js';
 import { trySendVerificationEmail } from '../auth/emailVerification.service.js';
@@ -51,7 +52,7 @@ export async function setDefaultAccount(userId: string, data: SetDefaultAccountI
     return toPublicUser(user);
 }
 
-export async function changeEmail(userId: string, sessionId: string, data: ChangeEmailInput) {
+export async function changeEmail(userId: string, sessionId: string, data: ChangeEmailInput, lang: Language) {
     const user = await findUser(userId);
     // password goes first, so without it you can't probe which emails are registered
     await verifyCurrentPassword(user, data.currentPassword);
@@ -80,7 +81,7 @@ export async function changeEmail(userId: string, sessionId: string, data: Chang
     ]);
 
     // also invalidates links sent to the old address
-    await trySendVerificationEmail(updated);
+    await trySendVerificationEmail(updated, lang);
 
     return toPublicUser(updated);
 }

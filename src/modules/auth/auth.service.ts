@@ -1,7 +1,8 @@
 import { AppError } from '../../errors/AppError.js';
 import type { Session, User } from '../../generated/prisma/client.js';
+import type { Language } from '../../lib/i18n.js';
 import { prisma } from '../../lib/prisma.js';
-import { DEFAULT_CATEGORIES } from '../categories/category.defaults.js';
+import { getDefaultCategories } from '../categories/category.defaults.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import { trySendVerificationEmail } from './emailVerification.service.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -55,7 +56,7 @@ async function createSession(userId: string, meta: SessionMeta) {
     return { accessToken, refreshToken };
 }
 
-export async function register(data: RegisterInput, meta: SessionMeta) {
+export async function register(data: RegisterInput, meta: SessionMeta, lang: Language) {
     // якщо два запити прийдуть одночасно, другий впаде на unique email (P2002) → errorHandler віддасть 409
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (existing) throw AppError.conflict('User with this email already exists', 'EMAIL_TAKEN');
@@ -65,11 +66,11 @@ export async function register(data: RegisterInput, meta: SessionMeta) {
             email: data.email,
             name: data.name ?? null,
             passwordHash: await hashPassword(data.password),
-            categories: { createMany: { data: DEFAULT_CATEGORIES } },
+            categories: { createMany: { data: getDefaultCategories(lang) } },
         },
     });
 
-    await trySendVerificationEmail(user);
+    await trySendVerificationEmail(user, lang);
 
     const tokens = await createSession(user.id, meta);
     return { user: toPublicUser(user), ...tokens };

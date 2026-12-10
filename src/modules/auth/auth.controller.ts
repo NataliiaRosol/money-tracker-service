@@ -19,7 +19,7 @@ function getRefreshToken(req: Request): string | undefined {
 
 export async function registerController(req: Request, res: Response) {
     const data = registerSchema.parse(req.body);
-    const { user, accessToken, refreshToken } = await register(data, getSessionMeta(req));
+    const { user, accessToken, refreshToken } = await register(data, getSessionMeta(req), req.language);
     setRefreshCookie(res, refreshToken);
     res.status(201).json({ success: true, data: { user, accessToken } });
 }
@@ -59,7 +59,7 @@ export async function verifyEmailController(req: Request, res: Response) {
 }
 
 export async function resendVerificationController(req: Request, res: Response) {
-    await resendVerificationEmail(req.userId);
+    await resendVerificationEmail(req.userId, req.language);
     res.status(204).send();
 }
 
@@ -67,7 +67,7 @@ export async function resendVerificationController(req: Request, res: Response) 
 // The frontend shows "if this email is registered, we've sent a link"
 export async function forgotPasswordController(req: Request, res: Response) {
     const { email } = forgotPasswordSchema.parse(req.body);
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, req.language);
     res.status(204).send();
 }
 

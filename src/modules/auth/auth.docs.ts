@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { SystemRole } from '../../generated/prisma/enums.js';
-import { dateTime, errorResponse, json, ok } from '../../docs/common.js';
+import { dateTime, emailLanguageHeader, errorResponse, json, ok } from '../../docs/common.js';
 import {
     forgotPasswordSchema,
     loginSchema,
@@ -48,8 +48,10 @@ export const authPaths: ZodOpenApiPathsObject = {
             summary: 'Реєстрація',
             description:
                 'Створює юзера з дефолтними категоріями, надсилає лист для підтвердження email і одразу логінить. ' +
+                'Мова категорій і листа — з Accept-Language: uk/ru → українська, інша → англійська. ' +
                 'Ліміт: 10 запитів на годину з одного IP.',
             security: [], // публічний
+            requestParams: { header: emailLanguageHeader },
             requestBody: { content: json(registerSchema) },
             responses: {
                 '201': { description: 'Created', headers: setRefreshCookie, content: json(ok(authResultSchema)) },
@@ -139,6 +141,7 @@ export const authPaths: ZodOpenApiPathsObject = {
             tags: ['Auth'],
             summary: 'Надіслати лист підтвердження ще раз',
             description: 'Ліміт: 3 успішні запити на годину для одного юзера.',
+            requestParams: { header: emailLanguageHeader },
             responses: {
                 '204': { description: 'Email sent' },
                 '400': errorResponse('Email is already verified', 'EMAIL_ALREADY_VERIFIED'),
@@ -157,6 +160,7 @@ export const authPaths: ZodOpenApiPathsObject = {
                 'Завжди 204, зареєстрований email чи ні, щоб не можна було перевірити існування акаунта. ' +
                 'Ліміти: 10 на годину з IP і 3 на годину на один email.',
             security: [],
+            requestParams: { header: emailLanguageHeader },
             requestBody: { content: json(forgotPasswordSchema) },
             responses: {
                 '204': { description: 'If the email is registered, a link was sent' },

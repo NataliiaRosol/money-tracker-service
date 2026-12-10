@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ERROR_CODES, type ErrorCode } from '../errors/errorCodes.js';
+import { UKRAINIAN_FOR } from '../lib/i18n.js';
 
 const errorSchema = (codes: readonly [ErrorCode, ...ErrorCode[]]) =>
     z.object({
@@ -32,6 +33,17 @@ export const errorResponse = (description: string, ...codes: ErrorCode[]) => ({
 
 // every route behind requireAuth can answer 401
 export const unauthorized = errorResponse('Missing/invalid access token or session revoked', 'UNAUTHORIZED');
+
+// for routes that send an email: requestParams: { header: emailLanguageHeader }.
+// Documented as a plain string: the browser's full value ("en-US,en;q=0.9") is valid too
+export const emailLanguageHeader = z.object({
+    'accept-language': z.string().optional().meta({
+        description:
+            `Мова листа за першою мовою користувача: ${UKRAINIAN_FOR.join(', ')} → українська, ` +
+            `будь-яка інша або відсутня → англійська. Фронт шле мову з localStorage, без неї спрацює значення браузера`,
+        example: 'en',
+    }),
+});
 
 // Prisma Decimal іде в JSON рядком (щоб не втратити точність на float)
 export const decimal = z.string().meta({ description: 'Decimal as a string', example: '1500.5' });

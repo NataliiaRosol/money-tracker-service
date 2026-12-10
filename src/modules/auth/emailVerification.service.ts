@@ -1,8 +1,9 @@
 import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
+import type { Language } from '../../lib/i18n.js';
 import { sendEmail } from '../../lib/mailer.js';
 import { prisma } from '../../lib/prisma.js';
-import { verificationEmailHtml } from './emailVerification.template.js';
+import { verificationEmail } from './emailVerification.template.js';
 import { generateToken, hashToken } from './tokens.js';
 
 // used both for expiresAt and in the email text, so they can't drift apart
@@ -11,7 +12,7 @@ const INVALID_LINK = 'Invalid or expired verification link';
 
 type UserToVerify = { id: string; email: string };
 
-export async function sendVerificationEmail(user: UserToVerify) {
+export async function sendVerificationEmail(user: UserToVerify, lang: Language) {
     const token = generateToken();
 
     // only the latest link works: sending a new one invalidates the previous ones.
@@ -33,18 +34,15 @@ export async function sendVerificationEmail(user: UserToVerify) {
     const link = new URL('/verify-email', env.FRONTEND_DOMAIN);
     link.searchParams.set('token', token);
 
-    await sendEmail({
-        to: user.email,
-        subject: 'Підтвердіть email — Money Tracker',
-        html: verificationEmailHtml(link.toString(), VERIFICATION_TTL_HOURS),
-    });
+    const { subject, html } = verificationEmail(link.toString(), VERIFICATION_TTL_HOURS, lang);
+    await sendEmail({ to: user.email, subject, html });
 }
 
 // for register / email change: the user is already saved, so a mail provider outage
 // must not fail the whole request — the user can press "resend" later
-export async function trySendVerificationEmail(user: UserToVerify) {
+export async function trySendVerificationEmail(user: UserToVerify, lang: Language) {
     try {
-        await sendVerificationEmail(user);
+        await sendVerificationEmail(user, lang);
     } catch (err) {
         console.error('Failed to send verification email:', err);
     }
@@ -68,7 +66,7 @@ export async function verifyEmail(token: string) {
     ]);
 }
 
-export async function resendVerificationEmail(userId: string) {
+export async function resendVerificationEmail(userId: string, lang: Language) {
     const user = await prisma.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, emailVerifiedAt: true },
@@ -77,5 +75,5 @@ export async function resendVerificationEmail(userId: string) {
     if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     if (user.emailVerifiedAt) throw AppError.badRequest('Email is already verified', 'EMAIL_ALREADY_VERIFIED');
 
-    await sendVerificationEmail(user);
+    await sendVerificationEmail(user, lang);
 }

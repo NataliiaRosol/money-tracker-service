@@ -1,9 +1,10 @@
 import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
+import type { Language } from '../../lib/i18n.js';
 import { sendEmail } from '../../lib/mailer.js';
 import { prisma } from '../../lib/prisma.js';
 import { hashPassword } from './password.js';
-import { passwordResetEmailHtml } from './passwordReset.template.js';
+import { passwordResetEmail } from './passwordReset.template.js';
 import { generateToken, hashToken } from './tokens.js';
 
 
@@ -12,7 +13,8 @@ const INVALID_LINK = 'Invalid or expired password reset link';
 
 type UserToReset = { id: string; email: string };
 
-async function sendPasswordResetEmail(user: UserToReset) {
+// lang is the requester's language, not stored per account: almost always the same person
+async function sendPasswordResetEmail(user: UserToReset, lang: Language) {
     const token = generateToken();
 
     await prisma.$transaction([
@@ -31,14 +33,11 @@ async function sendPasswordResetEmail(user: UserToReset) {
     // display only: the frontend shows "create a password for <email>". The token alone decides whose password changes
     link.searchParams.set('email', user.email);
 
-    await sendEmail({
-        to: user.email,
-        subject: 'Відновлення паролю — Money Tracker',
-        html: passwordResetEmailHtml(link.toString(), RESET_TTL_MINUTES),
-    });
+    const { subject, html } = passwordResetEmail(link.toString(), RESET_TTL_MINUTES, lang);
+    await sendEmail({ to: user.email, subject, html });
 }
 
-export async function requestPasswordReset(email: string) {
+export async function requestPasswordReset(email: string, lang: Language) {
     const user = await prisma.user.findUnique({
         where: { email },
         select: { id: true, email: true, isBlocked: true },
@@ -50,7 +49,7 @@ export async function requestPasswordReset(email: string) {
 
     // not awaited: sending takes a second or two, and a slower response for registered emails
     // would give them away just the same. Errors only go to the log — the response is already sent
-    sendPasswordResetEmail(user).catch((err) => {
+    sendPasswordResetEmail(user, lang).catch((err) => {
         console.error('Failed to send password reset email:', err);
     });
 }

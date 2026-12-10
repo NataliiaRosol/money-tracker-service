@@ -1,5 +1,5 @@
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { errorResponse, json, ok, unauthorized } from '../../docs/common.js';
+import { emailLanguageHeader, errorResponse, json, ok, unauthorized } from '../../docs/common.js';
 import { userSchema } from '../auth/auth.docs.js';
 import {
     changeEmailSchema,
@@ -60,6 +60,7 @@ export const settingsPaths: ZodOpenApiPathsObject = {
                 'Посилання для скидання пароля перестають працювати, всі інші сесії завершуються (поточна лишається). ' +
                 'Якщо email той самий, повертається юзер без змін. ' +
                 passwordLimit,
+            requestParams: { header: emailLanguageHeader },
             requestBody: { content: json(changeEmailSchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(userSchema)) },

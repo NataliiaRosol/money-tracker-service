@@ -1,12 +1,13 @@
 import { AppError } from "../../errors/AppError.js";
 import { Prisma } from "../../generated/prisma/client.js";
+import type { Language } from "../../lib/i18n.js";
 import { prisma } from "../../lib/prisma.js";
-import { DEFAULT_CATEGORIES } from "./category.defaults.js";
+import { getDefaultCategories } from "./category.defaults.js";
 import type { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from "./category.schema.js";
 
-export async function createDefaultCategories(userId: string) {
+export async function createDefaultCategories(userId: string, lang: Language) {
     await prisma.category.createMany({
-        data: DEFAULT_CATEGORIES.map((c) => ({ ...c, userId })),
+        data: getDefaultCategories(lang).map((c) => ({ ...c, userId })),
         skipDuplicates: true,
     });
 }
