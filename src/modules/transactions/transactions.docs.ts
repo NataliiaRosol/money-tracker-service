@@ -74,7 +74,7 @@ const transactionListResponseSchema = z.object({
     meta: paginationMetaSchema,
 });
 
-const transactionNotFound = errorResponse('Transaction not found');
+const transactionNotFound = errorResponse('Transaction not found', 'TRANSACTION_NOT_FOUND');
 
 export const transactionPaths: ZodOpenApiPathsObject = {
     '/transactions': {
@@ -87,7 +87,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             requestParams: { query: listTransactionsQuerySchema },
             responses: {
                 '200': { description: 'OK', content: json(transactionListResponseSchema) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
             },
         },
@@ -101,9 +101,14 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(createTransactionSchema) },
             responses: {
                 '201': { description: 'Created', content: json(ok(transactionSchema)) },
-                '400': errorResponse('Validation error, no default account is set, or the account is archived'),
+                '400': errorResponse(
+                    'Validation error, no default account is set, or the account is archived',
+                    'VALIDATION_ERROR',
+                    'DEFAULT_ACCOUNT_NOT_SET',
+                    'ACCOUNT_ARCHIVED',
+                ),
                 '401': unauthorized,
-                '404': errorResponse('Account or category not found'),
+                '404': errorResponse('Account or category not found', 'ACCOUNT_NOT_FOUND', 'CATEGORY_NOT_FOUND'),
             },
         },
     },
@@ -115,7 +120,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             requestParams: { path: transactionIdParamsSchema },
             responses: {
                 '200': { description: 'OK', content: json(ok(transactionDetailsSchema)) },
-                '400': errorResponse('Invalid id'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': transactionNotFound,
             },
@@ -130,9 +135,14 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(updateTransactionSchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(transactionDetailsSchema)) },
-                '400': errorResponse('Validation error or the account is archived'),
+                '400': errorResponse('Validation error or the account is archived', 'VALIDATION_ERROR', 'ACCOUNT_ARCHIVED'),
                 '401': unauthorized,
-                '404': errorResponse('Transaction, account or category not found'),
+                '404': errorResponse(
+                    'Transaction, account or category not found',
+                    'TRANSACTION_NOT_FOUND',
+                    'ACCOUNT_NOT_FOUND',
+                    'CATEGORY_NOT_FOUND',
+                ),
             },
         },
         delete: {
@@ -141,7 +151,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             requestParams: { path: transactionIdParamsSchema },
             responses: {
                 '204': { description: 'Deleted' },
-                '400': errorResponse('Invalid id'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': transactionNotFound,
             },

@@ -30,6 +30,6 @@ export async function sendEmail({ to, subject, html }: SendEmailInput) {
         await transporter.sendMail({ from: env.EMAIL_FROM, to, subject, html });
     } catch (err) {
         console.error('SMTP error:', err);
-        throw AppError.serviceUnavailable('Failed to send email');
+        throw AppError.serviceUnavailable('Failed to send email', 'EMAIL_SEND_FAILED');
     }
 }

@@ -8,11 +8,14 @@ import {
     updateProfileSchema,
 } from './settings.schema.js';
 
-const userNotFound = errorResponse('User not found');
+const userNotFound = errorResponse('User not found', 'USER_NOT_FOUND');
 const passwordLimit = 'Ліміт: 5 невдалих спроб за 15 хвилин для одного юзера.';
 // 400, а не 401: на 401 клієнт вирішив би, що протух access token, і пішов би робити refresh / logout
 const wrongPassword = errorResponse(
-    'Validation error, password is not set (Google account), or current password is incorrect (INVALID_PASSWORD)',
+    'Validation error, password is not set (Google account), or current password is incorrect',
+    'VALIDATION_ERROR',
+    'PASSWORD_NOT_SET',
+    'INVALID_PASSWORD',
 );
 
 export const settingsPaths: ZodOpenApiPathsObject = {
@@ -24,7 +27,7 @@ export const settingsPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(updateProfileSchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(userSchema)) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': userNotFound,
             },
@@ -41,9 +44,9 @@ export const settingsPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(setDefaultAccountSchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(userSchema)) },
-                '400': errorResponse('Validation error or the account is archived'),
+                '400': errorResponse('Validation error or the account is archived', 'VALIDATION_ERROR', 'ARCHIVED_ACCOUNT_AS_DEFAULT'),
                 '401': unauthorized,
-                '404': errorResponse('Account not found'),
+                '404': errorResponse('Account not found', 'ACCOUNT_NOT_FOUND'),
             },
         },
     },
@@ -63,8 +66,8 @@ export const settingsPaths: ZodOpenApiPathsObject = {
                 '400': wrongPassword,
                 '401': unauthorized,
                 '404': userNotFound,
-                '409': errorResponse('User with this email already exists'),
-                '429': errorResponse('Too many attempts'),
+                '409': errorResponse('User with this email already exists', 'EMAIL_TAKEN'),
+                '429': errorResponse('Too many attempts', 'TOO_MANY_REQUESTS'),
             },
         },
     },
@@ -80,10 +83,16 @@ export const settingsPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(changePasswordSchema) },
             responses: {
                 '204': { description: 'Password changed' },
-                '400': wrongPassword,
+                '400': errorResponse(
+                    'Validation error, password is not set, current password is incorrect, or the new one equals it',
+                    'VALIDATION_ERROR',
+                    'PASSWORD_NOT_SET',
+                    'INVALID_PASSWORD',
+                    'PASSWORD_UNCHANGED',
+                ),
                 '401': unauthorized,
                 '404': userNotFound,
-                '429': errorResponse('Too many attempts'),
+                '429': errorResponse('Too many attempts', 'TOO_MANY_REQUESTS'),
             },
         },
     },

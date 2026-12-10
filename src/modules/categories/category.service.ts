@@ -1,4 +1,5 @@
 import { AppError } from "../../errors/AppError.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../lib/prisma.js";
 import { DEFAULT_CATEGORIES } from "./category.defaults.js";
 import type { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from "./category.schema.js";
@@ -19,7 +20,7 @@ export async function createCategory(userId: string, data: CreateCategoryInput) 
             type: data.type,
         },
     });
-    if (existing) throw AppError.conflict('Category with this name already exists');
+    if (existing) throw AppError.conflict('Category with this name already exists', 'CATEGORY_NAME_TAKEN');
 
     return prisma.category.create({
         data: {
@@ -46,7 +47,7 @@ export async function getCategoryById(userId: string, categoryId: string) {
     const category = await prisma.category.findFirst({
         where: { id: categoryId, userId },
     });
-    if (!category) throw AppError.notFound('Category not found');
+    if (!category) throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
     return category;
 
 }
@@ -64,7 +65,7 @@ export async function updateCategory(userId: string, categoryId: string, data: U
                 id: { not: categoryId },
             },
         });
-        if (duplicate) throw AppError.conflict('Category with this name already exists');
+        if (duplicate) throw AppError.conflict('Category with this name already exists', 'CATEGORY_NAME_TAKEN');
     }
 
     return prisma.category.update({
@@ -79,8 +80,14 @@ export async function updateCategory(userId: string, categoryId: string, data: U
 
 
 export async function deleteCategory(userId: string, categoryId: string) {
-    const { count } = await prisma.category.deleteMany({
-        where: { id: categoryId, userId },
-    });
-    if (count === 0) throw AppError.notFound('Category not found');
+    const { count } = await prisma.category
+        .deleteMany({ where: { id: categoryId, userId } })
+        .catch((err: unknown) => {
+            // transactions reference the category, so the DB refuses to delete it (foreign key)
+            if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+                throw AppError.conflict('Category has transactions', 'CATEGORY_HAS_TRANSACTIONS');
+            }
+            throw err;
+        });
+    if (count === 0) throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
 }

@@ -156,7 +156,7 @@ export async function getAccountById(userId: string, accountId: string) {
     });
 
     if (!account) {
-        throw AppError.notFound("Account not found");
+        throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
     }
 
     const [totalsOf, defaultAccountId, hasTransactions] = await Promise.all([
@@ -184,7 +184,7 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
     });
 
     if (existing) {
-        throw AppError.conflict("Account with this name already exists");
+        throw AppError.conflict('Account with this name already exists', 'ACCOUNT_NAME_TAKEN');
     }
 
     const account = await prisma.account.create({
@@ -218,7 +218,7 @@ export async function updateAccount(userId: string, accountId: string, data: Upd
     const account = await prisma.account.findFirst({
         where: { id: accountId, ownerId: userId },
     });
-    if (!account) throw AppError.notFound('Account not found');
+    if (!account) throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
 
     if (data.name !== undefined) {
         const duplicate = await prisma.account.findFirst({
@@ -228,14 +228,14 @@ export async function updateAccount(userId: string, accountId: string, data: Upd
                 id: { not: accountId },
             },
         });
-        if (duplicate) throw AppError.conflict('Account with this name already exists');
+        if (duplicate) throw AppError.conflict('Account with this name already exists', 'ACCOUNT_NAME_TAKEN');
     }
 
     // transaction amounts have no currency of their own, they're in the account's one.
     // Changing it would silently turn e.g. 100 UAH into 100 USD.
     // Sending the same currency is fine: the edit form may send all fields at once
     if (data.currency !== undefined && data.currency !== account.currency && (await accountHasTransactions(accountId))) {
-        throw AppError.conflict("Currency can't be changed: the account already has transactions");
+        throw AppError.conflict("Currency can't be changed: the account already has transactions", 'ACCOUNT_CURRENCY_LOCKED');
     }
 
     await prisma.$transaction(async (tx) => {
@@ -270,5 +270,5 @@ export async function deleteAccount(userId: string, accountId: string) {
     const { count } = await prisma.account.deleteMany({
         where: { id: accountId, ownerId: userId },
     });
-    if (count === 0) throw AppError.notFound('Account not found');
+    if (count === 0) throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
 }

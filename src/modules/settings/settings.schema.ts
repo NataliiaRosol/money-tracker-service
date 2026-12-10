@@ -16,15 +16,11 @@ export const changeEmailSchema = z.object({
 });
 
 // PATCH /settings/password — body
-export const changePasswordSchema = z
-    .object({
-        currentPassword,
-        newPassword: passwordField,
-    })
-    .refine((data) => data.newPassword !== data.currentPassword, {
-        message: 'New password must be different from the current one',
-        path: ['newPassword'],
-    });
+// "new must differ from current" is checked in the service: PASSWORD_UNCHANGED
+export const changePasswordSchema = z.object({
+    currentPassword,
+    newPassword: passwordField,
+});
 
 // PATCH /settings/default-account — body. null removes the default
 export const setDefaultAccountSchema = z.object({

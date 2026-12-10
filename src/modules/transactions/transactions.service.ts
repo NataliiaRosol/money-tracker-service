@@ -27,8 +27,8 @@ async function assertAccountWritable(userId: string, accountId: string) {
         where: { id: accountId, ownerId: userId },
         select: { archived: true },
     });
-    if (!account) throw AppError.notFound('Account not found');
-    if (account.archived) throw AppError.badRequest('Cannot add a transaction to an archived account');
+    if (!account) throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
+    if (account.archived) throw AppError.badRequest('Cannot add a transaction to an archived account', 'ACCOUNT_ARCHIVED');
 }
 
 async function resolveAccountId(userId: string, accountId: string | undefined) {
@@ -38,7 +38,7 @@ async function resolveAccountId(userId: string, accountId: string | undefined) {
         where: { id: userId },
         select: { defaultAccountId: true },
     });
-    if (!user.defaultAccountId) throw AppError.badRequest('accountId is required: no default account is set');
+    if (!user.defaultAccountId) throw AppError.badRequest('accountId is required: no default account is set', 'DEFAULT_ACCOUNT_NOT_SET');
     return user.defaultAccountId;
 }
 
@@ -48,7 +48,7 @@ async function assertCategoryExists(userId: string, categoryId: string) {
         where: { id: categoryId, userId },
         select: { id: true },
     });
-    if (!category) throw AppError.notFound('Category not found');
+    if (!category) throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
 }
 
 export async function getTransactions(userId: string, query: ListTransactionsQuery) {
@@ -120,7 +120,7 @@ export async function getTransactionById(userId: string, transactionId: string) 
         where: { id: transactionId, account: { ownerId: userId } },
         include: transactionDetailsInclude,
     });
-    if (!transaction) throw AppError.notFound('Transaction not found');
+    if (!transaction) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
     return transaction;
 }
 
@@ -129,7 +129,7 @@ export async function updateTransaction(userId: string, transactionId: string, d
         where: { id: transactionId, account: { ownerId: userId } },
         select: { id: true },
     });
-    if (!transaction) throw AppError.notFound('Transaction not found');
+    if (!transaction) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
 
     // check only what changes; undefined means the field is not being updated
     await Promise.all([
@@ -155,5 +155,5 @@ export async function deleteTransaction(userId: string, transactionId: string) {
     const { count } = await prisma.transaction.deleteMany({
         where: { id: transactionId, account: { ownerId: userId } },
     });
-    if (count === 0) throw AppError.notFound('Transaction not found');
+    if (count === 0) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
 }

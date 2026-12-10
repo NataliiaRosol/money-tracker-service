@@ -58,7 +58,7 @@ async function createSession(userId: string, meta: SessionMeta) {
 export async function register(data: RegisterInput, meta: SessionMeta) {
     // якщо два запити прийдуть одночасно, другий впаде на unique email (P2002) → errorHandler віддасть 409
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
-    if (existing) throw AppError.conflict('User with this email already exists');
+    if (existing) throw AppError.conflict('User with this email already exists', 'EMAIL_TAKEN');
 
     const user = await prisma.user.create({
         data: {
@@ -81,13 +81,13 @@ export async function login(data: LoginInput, meta: SessionMeta) {
     // однакова помилка для "немає юзера" і "неправильний пароль",
     // щоб не можна було перевірити, чи зареєстрований email.
     // passwordHash === null — юзер зареєструвався через Google, пароля в нього немає
-    if (!user || !user.passwordHash) throw AppError.unauthorized(INVALID_CREDENTIALS);
+    if (!user || !user.passwordHash) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
 
     const isValid = await verifyPassword(user.passwordHash, data.password);
-    if (!isValid) throw AppError.unauthorized(INVALID_CREDENTIALS);
+    if (!isValid) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
 
     // перевіряємо після пароля, щоб без пароля не можна було дізнатись, що акаунт заблокований
-    if (user.isBlocked) throw AppError.forbidden('User is blocked');
+    if (user.isBlocked) throw AppError.forbidden('User is blocked', 'USER_BLOCKED');
 
     const tokens = await createSession(user.id, meta);
     return { user: toPublicUser(user), ...tokens };
@@ -96,7 +96,7 @@ export async function login(data: LoginInput, meta: SessionMeta) {
 export async function getCurrentUser(userId: string) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     // requireAuth уже перевірив сесію, але юзера могли видалити між цими запитами
-    if (!user) throw AppError.notFound('User not found');
+    if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
 
     return toPublicUser(user);
 }

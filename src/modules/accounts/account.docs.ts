@@ -75,7 +75,7 @@ export const accountPaths: ZodOpenApiPathsObject = {
             requestParams: { query: listAccountsQuerySchema },
             responses: {
                 '200': { description: 'OK', content: json(ok(z.array(accountSchema))) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
             },
         },
@@ -88,9 +88,9 @@ export const accountPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(createAccountSchema) },
             responses: {
                 '201': { description: 'Created', content: json(ok(accountDetailsSchema)) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
-                '409': errorResponse('Account with this name already exists'),
+                '409': errorResponse('Account with this name already exists', 'ACCOUNT_NAME_TAKEN'),
             },
         },
     },
@@ -105,7 +105,7 @@ export const accountPaths: ZodOpenApiPathsObject = {
             responses: {
                 '200': { description: 'OK', content: json(ok(totalBalanceSchema)) },
                 '401': unauthorized,
-                '503': errorResponse('Exchange rates are temporarily unavailable'),
+                '503': errorResponse('Exchange rates are temporarily unavailable', 'RATES_UNAVAILABLE'),
             },
         },
     },
@@ -117,9 +117,9 @@ export const accountPaths: ZodOpenApiPathsObject = {
             requestParams: { path: accountIdParamsSchema },
             responses: {
                 '200': { description: 'OK', content: json(ok(accountDetailsSchema)) },
-                '400': errorResponse('Invalid id'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
-                '404': errorResponse('Account not found'),
+                '404': errorResponse('Account not found', 'ACCOUNT_NOT_FOUND'),
             },
         },
         patch: {
@@ -133,10 +133,14 @@ export const accountPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(updateAccountSchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(accountDetailsSchema)) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
-                '404': errorResponse('Account not found'),
-                '409': errorResponse('Account with this name already exists, or currency change on an account with transactions'),
+                '404': errorResponse('Account not found', 'ACCOUNT_NOT_FOUND'),
+                '409': errorResponse(
+                    'Account with this name already exists, or currency change on an account with transactions',
+                    'ACCOUNT_NAME_TAKEN',
+                    'ACCOUNT_CURRENCY_LOCKED',
+                ),
             },
         },
         delete: {
@@ -146,9 +150,9 @@ export const accountPaths: ZodOpenApiPathsObject = {
             requestParams: { path: accountIdParamsSchema },
             responses: {
                 '204': { description: 'Deleted' },
-                '400': errorResponse('Invalid id'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
-                '404': errorResponse('Account not found'),
+                '404': errorResponse('Account not found', 'ACCOUNT_NOT_FOUND'),
             },
         },
     },

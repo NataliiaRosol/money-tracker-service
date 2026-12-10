@@ -59,7 +59,7 @@ export async function verifyEmail(token: string) {
     // one error for every case, so the response doesn't reveal what exactly is wrong.
     // Email mismatch — the user changed email after this link was sent: the new address isn't confirmed by it
     if (!record || record.expiresAt < new Date() || record.email !== record.user.email) {
-        throw AppError.badRequest(INVALID_LINK);
+        throw AppError.badRequest(INVALID_LINK, 'INVALID_VERIFICATION_LINK');
     }
 
     await prisma.$transaction([
@@ -74,8 +74,8 @@ export async function resendVerificationEmail(userId: string) {
         select: { id: true, email: true, emailVerifiedAt: true },
     });
     // requireAuth already checked the session, but the user could be deleted in between
-    if (!user) throw AppError.notFound('User not found');
-    if (user.emailVerifiedAt) throw AppError.badRequest('Email is already verified');
+    if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
+    if (user.emailVerifiedAt) throw AppError.badRequest('Email is already verified', 'EMAIL_ALREADY_VERIFIED');
 
     await sendVerificationEmail(user);
 }

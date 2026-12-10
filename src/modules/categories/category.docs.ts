@@ -25,7 +25,7 @@ export const categorySchema = z
     })
     .meta({ id: 'Category' });
 
-const categoryNotFound = errorResponse('Category not found');
+const categoryNotFound = errorResponse('Category not found', 'CATEGORY_NOT_FOUND');
 
 export const categoryPaths: ZodOpenApiPathsObject = {
     '/categories': {
@@ -36,7 +36,7 @@ export const categoryPaths: ZodOpenApiPathsObject = {
             requestParams: { query: listCategoriesQuerySchema },
             responses: {
                 '200': { description: 'OK', content: json(ok(z.array(categorySchema))) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
             },
         },
@@ -49,9 +49,9 @@ export const categoryPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(createCategorySchema) },
             responses: {
                 '201': { description: 'Created', content: json(ok(categorySchema)) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
-                '409': errorResponse('Category with this name already exists'),
+                '409': errorResponse('Category with this name already exists', 'CATEGORY_NAME_TAKEN'),
             },
         },
     },
@@ -63,7 +63,7 @@ export const categoryPaths: ZodOpenApiPathsObject = {
             requestParams: { path: categoryIdParamsSchema },
             responses: {
                 '200': { description: 'OK', content: json(ok(categorySchema)) },
-                '400': errorResponse('Invalid id'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': categoryNotFound,
             },
@@ -76,22 +76,23 @@ export const categoryPaths: ZodOpenApiPathsObject = {
             requestBody: { content: json(updateCategorySchema) },
             responses: {
                 '200': { description: 'OK', content: json(ok(categorySchema)) },
-                '400': errorResponse('Validation error'),
+                '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': categoryNotFound,
-                '409': errorResponse('Category with this name already exists'),
+                '409': errorResponse('Category with this name already exists', 'CATEGORY_NAME_TAKEN'),
             },
         },
         delete: {
             tags: ['Categories'],
             summary: 'Видалити категорію',
-            description: 'Категорію, у якої є транзакції, видалити не можна: БД відмовляє, і приходить 400 FK_ERROR.',
+            description: 'Категорію, у якої є транзакції, видалити не можна: приходить 409 CATEGORY_HAS_TRANSACTIONS.',
             requestParams: { path: categoryIdParamsSchema },
             responses: {
                 '204': { description: 'Deleted' },
-                '400': errorResponse('Invalid id, or the category has transactions (FK_ERROR)'),
+                '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
                 '401': unauthorized,
                 '404': categoryNotFound,
+                '409': errorResponse('The category has transactions', 'CATEGORY_HAS_TRANSACTIONS'),
             },
         },
     },

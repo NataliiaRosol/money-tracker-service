@@ -9,7 +9,7 @@ import type { ChangeEmailInput, ChangePasswordInput, SetDefaultAccountInput, Upd
 async function findUser(userId: string) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     // requireAuth already checked the session, but the user could be deleted in between
-    if (!user) throw AppError.notFound('User not found');
+    if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
     return user;
 }
 
@@ -17,11 +17,11 @@ async function findUser(userId: string) {
 // must not be enough to take over the account by changing its email or password
 async function verifyCurrentPassword(user: User, password: string) {
     // passwordHash === null — signed up via Google, there is no password to check
-    if (!user.passwordHash) throw AppError.badRequest('Password is not set for this account');
+    if (!user.passwordHash) throw AppError.badRequest('Password is not set for this account', 'PASSWORD_NOT_SET');
 
     const isValid = await verifyPassword(user.passwordHash, password);
     // 400, not 401: on 401 the client would think the access token expired and refresh / log out
-    if (!isValid) throw new AppError(400, 'Current password is incorrect', 'INVALID_PASSWORD');
+    if (!isValid) throw AppError.badRequest('Current password is incorrect', 'INVALID_PASSWORD');
 }
 
 export async function updateProfile(userId: string, data: UpdateProfileInput) {
@@ -39,9 +39,9 @@ export async function setDefaultAccount(userId: string, data: SetDefaultAccountI
             where: { id: data.accountId, ownerId: userId },
             select: { archived: true },
         });
-        if (!account) throw AppError.notFound('Account not found');
+        if (!account) throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
         // transactions can't be added to an archived account, so it's useless as a default
-        if (account.archived) throw AppError.badRequest('An archived account cannot be the default');
+        if (account.archived) throw AppError.badRequest('An archived account cannot be the default', 'ARCHIVED_ACCOUNT_AS_DEFAULT');
     }
 
     const user = await prisma.user.update({
@@ -60,7 +60,7 @@ export async function changeEmail(userId: string, sessionId: string, data: Chang
 
     // two simultaneous requests: the second one fails on unique email (P2002) → errorHandler returns 409
     const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
-    if (existing) throw AppError.conflict('User with this email already exists');
+    if (existing) throw AppError.conflict('User with this email already exists', 'EMAIL_TAKEN');
 
     const [updated] = await prisma.$transaction([
         prisma.user.update({
@@ -88,6 +88,10 @@ export async function changeEmail(userId: string, sessionId: string, data: Chang
 export async function changePassword(userId: string, sessionId: string, data: ChangePasswordInput) {
     const user = await findUser(userId);
     await verifyCurrentPassword(user, data.currentPassword);
+    // checked here, not in the Zod schema, so the client gets its own code instead of VALIDATION_ERROR
+    if (data.newPassword === data.currentPassword) {
+        throw AppError.badRequest('New password must be different from the current one', 'PASSWORD_UNCHANGED');
+    }
 
     const passwordHash = await hashPassword(data.newPassword);
 

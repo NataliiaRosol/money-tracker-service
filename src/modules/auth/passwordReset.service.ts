@@ -60,7 +60,7 @@ export async function resetPassword(token: string, newPassword: string) {
     const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
 
     // one error for every case, so the response doesn't reveal what exactly is wrong
-    if (!record || record.expiresAt < new Date()) throw AppError.badRequest(INVALID_LINK);
+    if (!record || record.expiresAt < new Date()) throw AppError.badRequest(INVALID_LINK, 'INVALID_RESET_LINK');
 
     // argon2 is slow on purpose — hash before the transaction so it doesn't hold a DB connection
     const passwordHash = await hashPassword(newPassword);
@@ -69,7 +69,7 @@ export async function resetPassword(token: string, newPassword: string) {
         // the link is single-use. Delete + count is the guard against a race: of two parallel
         // requests with the same link only one deletes the row, the other one gets count 0
         const { count } = await tx.passwordResetToken.deleteMany({ where: { tokenHash } });
-        if (count === 0) throw AppError.badRequest(INVALID_LINK);
+        if (count === 0) throw AppError.badRequest(INVALID_LINK, 'INVALID_RESET_LINK');
 
         await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
 

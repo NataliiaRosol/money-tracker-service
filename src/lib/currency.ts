@@ -57,7 +57,7 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
         console.warn('Failed to fetch NBU exchange rates:', err);
         // stale rates are better than no total at all
         if (cache) return cache.rates;
-        throw AppError.serviceUnavailable('Exchange rates are temporarily unavailable');
+        throw AppError.serviceUnavailable('Exchange rates are temporarily unavailable', 'RATES_UNAVAILABLE');
     }
 }
 
