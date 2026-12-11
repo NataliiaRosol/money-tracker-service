@@ -1,6 +1,7 @@
 import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import type { Language } from '../../lib/i18n.js';
+import { logger } from '../../lib/logger.js';
 import { sendEmail } from '../../lib/mailer.js';
 import { prisma } from '../../lib/prisma.js';
 import { verificationEmail } from './emailVerification.template.js';
@@ -44,7 +45,7 @@ export async function trySendVerificationEmail(user: UserToVerify, lang: Languag
   try {
     await sendVerificationEmail(user, lang);
   } catch (err) {
-    console.error('Failed to send verification email:', err);
+    logger.error({ err, userId: user.id }, 'Failed to send verification email');
   }
 }
 

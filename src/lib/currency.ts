@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CURRENCIES, NBU_URL, type Currency } from '../config/constants.js';
 import { AppError } from '../errors/AppError.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { logger } from './logger.js';
 
 // NBU sets the official rate once a day, so an hour-old rate is still current
 const CACHE_TTL_MS = 60 * 60 * 1000;
@@ -54,7 +55,7 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
     cache = { rates, fetchedAt: Date.now() };
     return rates;
   } catch (err) {
-    console.warn('Failed to fetch NBU exchange rates:', err);
+    logger.warn({ err, hasStaleRates: Boolean(cache) }, 'Failed to fetch NBU exchange rates');
     // stale rates are better than no total at all
     if (cache) return cache.rates;
     throw AppError.serviceUnavailable(

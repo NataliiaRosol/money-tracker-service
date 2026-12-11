@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,7 +25,12 @@ export async function cleanupExpired() {
     },
   });
 
-  console.log(
-    `[cleanup] removed ${tokens.count} verification tokens, ${resetTokens.count} password reset tokens, ${sessions.count} sessions`,
+  logger.info(
+    {
+      verificationTokens: tokens.count,
+      passwordResetTokens: resetTokens.count,
+      sessions: sessions.count,
+    },
+    'Cleanup: expired records removed',
   );
 }

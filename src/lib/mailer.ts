@@ -1,8 +1,9 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { AppError } from '../errors/AppError.js';
+import { logger } from './logger.js';
 
-// without SMTP credentials (local dev) emails are printed to the console
+// without SMTP credentials (local dev) emails are printed to the log
 const transporter =
   env.SMTP_USER && env.SMTP_PASS
     ? nodemailer.createTransport({
@@ -21,7 +22,8 @@ type SendEmailInput = {
 
 export async function sendEmail({ to, subject, html }: SendEmailInput) {
   if (!transporter) {
-    console.log(`[email] to: ${to}\nsubject: ${subject}\n${html}`);
+    // info, not debug: in dev the links from these emails are needed with the default LOG_LEVEL
+    logger.info({ to, subject }, `Email not sent (no SMTP configured):\n${html}`);
     return;
   }
 
@@ -29,7 +31,7 @@ export async function sendEmail({ to, subject, html }: SendEmailInput) {
   try {
     await transporter.sendMail({ from: env.EMAIL_FROM, to, subject, html });
   } catch (err) {
-    console.error('SMTP error:', err);
+    logger.error({ err }, 'SMTP error');
     throw AppError.serviceUnavailable('Failed to send email', 'EMAIL_SEND_FAILED');
   }
 }

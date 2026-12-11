@@ -8,9 +8,26 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import swaggerUi from 'swagger-ui-express';
 import { openApiDocument } from './docs/openapi.js';
+import { pinoHttp } from 'pino-http';
+import { randomUUID } from 'node:crypto';
+import { logger } from './lib/logger.js';
 
 export function createApp() {
   const app = express();
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const id = (req.headers['x-request-id'] as string) ?? randomUUID();
+        res.setHeader('X-Request-Id', id); // фронт зможе показати id при помилці
+        return id;
+      },
+      customLogLevel: (_req, res, err) =>
+        err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+      customProps: (req) => ({ userId: req.userId }), // з'явиться після requireAuth
+      autoLogging: { ignore: (req) => req.url?.startsWith('/docs') || req.url === '/api/health' },
+    }),
+  );
   app.use(
     cors({
       origin: env.FRONTEND_DOMAIN,
@@ -18,7 +35,6 @@ export function createApp() {
     }),
   );
   app.use(cookieParser());
-  // app.use(pinoHttp({ logger }));
   app.use(express.json());
   app.use(language); // req.language from Accept-Language, for emails
   app.get('/openapi.json', (_req, res) => res.json(openApiDocument));

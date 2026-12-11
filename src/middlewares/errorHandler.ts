@@ -31,7 +31,7 @@ function toAppError(err: unknown): AppError {
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   const appErr = toAppError(err);
-  if (appErr.statusCode >= 500) console.error(err); // логуємо тільки неочікувані помилки
+  if (appErr.statusCode >= 500) req.log.error({ err }, 'Unhandled error');
 
   res.status(appErr.statusCode).json({
     success: false,

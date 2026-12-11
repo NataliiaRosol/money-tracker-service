@@ -1,6 +1,7 @@
 import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import type { Language } from '../../lib/i18n.js';
+import { logger } from '../../lib/logger.js';
 import { sendEmail } from '../../lib/mailer.js';
 import { prisma } from '../../lib/prisma.js';
 import { hashPassword } from './password.js';
@@ -49,7 +50,7 @@ export async function requestPasswordReset(email: string, lang: Language) {
   // not awaited: sending takes a second or two, and a slower response for registered emails
   // would give them away just the same. Errors only go to the log — the response is already sent
   sendPasswordResetEmail(user, lang).catch((err) => {
-    console.error('Failed to send password reset email:', err);
+    logger.error({ err, userId: user.id }, 'Failed to send password reset email');
   });
 }
 
