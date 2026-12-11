@@ -20,7 +20,7 @@ async function seedTestUser() {
         },
     });
 
-    await createDefaultCategories(user.id);
+    await createDefaultCategories(user.id, 'uk');
 
     console.log(`Seed: тестовий користувач ${user.email} (id: ${user.id})`);
 }
