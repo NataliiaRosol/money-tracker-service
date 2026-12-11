@@ -2,31 +2,31 @@ import type { Language } from '../../lib/i18n.js';
 
 // satisfies Record<Language, …>: adding a language without its texts is a compile error
 const texts = {
-    uk: {
-        subject: 'Підтвердіть email — Money Tracker',
-        title: 'Підтвердіть email',
-        intro: 'Натисніть кнопку нижче, щоб підтвердити адресу для Money Tracker.',
-        button: 'Підтвердити email',
-        expiry: (hours: number) =>
-            `Посилання дійсне ${hours} год. Якщо ви не реєструвалися в Money Tracker і не змінювали email — просто проігноруйте цей лист.`,
-        fallback: 'Якщо кнопка не працює, скопіюйте посилання в браузер:',
-    },
-    en: {
-        subject: 'Confirm your email — Money Tracker',
-        title: 'Confirm your email',
-        intro: 'Click the button below to confirm your address for Money Tracker.',
-        button: 'Confirm email',
-        expiry: (hours: number) =>
-            `The link is valid for ${hours} h. If you didn't sign up for Money Tracker or change your email, just ignore this message.`,
-        fallback: "If the button doesn't work, copy the link into your browser:",
-    },
+  uk: {
+    subject: 'Підтвердіть email — Money Tracker',
+    title: 'Підтвердіть email',
+    intro: 'Натисніть кнопку нижче, щоб підтвердити адресу для Money Tracker.',
+    button: 'Підтвердити email',
+    expiry: (hours: number) =>
+      `Посилання дійсне ${hours} год. Якщо ви не реєструвалися в Money Tracker і не змінювали email — просто проігноруйте цей лист.`,
+    fallback: 'Якщо кнопка не працює, скопіюйте посилання в браузер:',
+  },
+  en: {
+    subject: 'Confirm your email — Money Tracker',
+    title: 'Confirm your email',
+    intro: 'Click the button below to confirm your address for Money Tracker.',
+    button: 'Confirm email',
+    expiry: (hours: number) =>
+      `The link is valid for ${hours} h. If you didn't sign up for Money Tracker or change your email, just ignore this message.`,
+    fallback: "If the button doesn't work, copy the link into your browser:",
+  },
 } satisfies Record<Language, unknown>;
 
 // inline styles and tables only: many email clients strip <style> and don't support flex/grid.
 // `link` is our own URL (frontend origin + base64url token), so it needs no HTML escaping
 export function verificationEmail(link: string, ttlHours: number, lang: Language) {
-    const t = texts[lang];
-    const html = `<!doctype html>
+  const t = texts[lang];
+  const html = `<!doctype html>
 <html lang="${lang}">
   <body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -56,5 +56,5 @@ export function verificationEmail(link: string, ttlHours: number, lang: Language
     </table>
   </body>
 </html>`;
-    return { subject: t.subject, html };
+  return { subject: t.subject, html };
 }

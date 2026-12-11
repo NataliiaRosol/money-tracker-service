@@ -13,18 +13,22 @@ export const FALLBACK_LANGUAGE: Language = 'en';
 // "de,uk;q=0.5" → 'en': the user prefers German, Ukrainian is just a backup for them.
 // Missing header, '*' or anything else → English
 export function resolveLanguage(header: string | undefined): Language {
-    if (!header) return FALLBACK_LANGUAGE;
+  if (!header) return FALLBACK_LANGUAGE;
 
-    const top = header
-        .split(',')
-        .map((part, index) => {
-            const [tag = '', ...params] = part.trim().split(';');
-            const qParam = params.find((p) => p.trim().startsWith('q='));
-            const q = qParam ? Number(qParam.trim().slice(2)) : 1;
-            return { code: tag.trim().toLowerCase().split('-')[0] ?? '', q: Number.isNaN(q) ? 0 : q, index };
-        })
-        .filter((c) => c.code && c.code !== '*' && c.q > 0)
-        .sort((a, b) => b.q - a.q || a.index - b.index)[0];
+  const top = header
+    .split(',')
+    .map((part, index) => {
+      const [tag = '', ...params] = part.trim().split(';');
+      const qParam = params.find((p) => p.trim().startsWith('q='));
+      const q = qParam ? Number(qParam.trim().slice(2)) : 1;
+      return {
+        code: tag.trim().toLowerCase().split('-')[0] ?? '',
+        q: Number.isNaN(q) ? 0 : q,
+        index,
+      };
+    })
+    .filter((c) => c.code && c.code !== '*' && c.q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index)[0];
 
-    return top && (UKRAINIAN_FOR as readonly string[]).includes(top.code) ? 'uk' : FALLBACK_LANGUAGE;
+  return top && (UKRAINIAN_FOR as readonly string[]).includes(top.code) ? 'uk' : FALLBACK_LANGUAGE;
 }

@@ -15,14 +15,14 @@ REST API backend for **Money Tracker**, a personal finance app for tracking acco
 
 ## Tech stack
 
-| Layer      | Technology                                   |
-| ---------- | -------------------------------------------- |
-| Runtime    | Node.js, TypeScript (ES modules)             |
-| Framework  | Express 5                                    |
+| Layer      | Technology                                     |
+| ---------- | ---------------------------------------------- |
+| Runtime    | Node.js, TypeScript (ES modules)               |
+| Framework  | Express 5                                      |
 | Database   | PostgreSQL 16, Prisma 7 (`@prisma/adapter-pg`) |
-| Auth       | `jose` (JWT), `argon2`, `cookie-parser`      |
-| Validation | Zod 4                                        |
-| Dev tools  | `tsx`, Docker Compose                        |
+| Auth       | `jose` (JWT), `argon2`, `cookie-parser`        |
+| Validation | Zod 4                                          |
+| Dev tools  | `tsx`, Docker Compose                          |
 
 ## Getting started
 
@@ -116,63 +116,63 @@ All endpoints are under `/api`. Protected endpoints need an `Authorization: Bear
 Responses use a common shape:
 
 ```json
-{ "success": true, "data": { } }
+{ "success": true, "data": {} }
 ```
 
 ### Auth: `/api/auth`
 
-| Method | Path        | Auth | Description                                              |
-| ------ | ----------- | ---- | -------------------------------------------------------- |
-| POST   | `/register` | —    | Register; returns `accessToken`, sets refresh cookie     |
-| POST   | `/login`    | —    | Log in; returns `accessToken`, sets refresh cookie       |
-| POST   | `/refresh`  | —    | Exchange the refresh cookie for a new access token       |
-| POST   | `/logout`   | —    | Revoke the session and clear the refresh cookie          |
-| GET    | `/me`       | yes  | Current user                                             |
+| Method | Path        | Auth | Description                                          |
+| ------ | ----------- | ---- | ---------------------------------------------------- |
+| POST   | `/register` | —    | Register; returns `accessToken`, sets refresh cookie |
+| POST   | `/login`    | —    | Log in; returns `accessToken`, sets refresh cookie   |
+| POST   | `/refresh`  | —    | Exchange the refresh cookie for a new access token   |
+| POST   | `/logout`   | —    | Revoke the session and clear the refresh cookie      |
+| GET    | `/me`       | yes  | Current user                                         |
 
 The refresh token is stored in an `httpOnly` cookie scoped to `/api/auth`, so the frontend must send requests with `credentials: "include"`.
 
 ### Accounts: `/api/accounts` (auth required)
 
-| Method | Path     | Description                                                   |
-| ------ | -------- | ------------------------------------------------------------- |
-| GET    | `/`      | List accounts. Query: `type`, `includeArchived`               |
-| POST   | `/`      | Create an account                                             |
-| GET    | `/total` | Total balance in the user's base currency                     |
-| GET    | `/:id`   | Get an account                                                |
-| PATCH  | `/:id`   | Update an account (currency can't be changed)                 |
-| DELETE | `/:id`   | Delete an account                                             |
+| Method | Path     | Description                                     |
+| ------ | -------- | ----------------------------------------------- |
+| GET    | `/`      | List accounts. Query: `type`, `includeArchived` |
+| POST   | `/`      | Create an account                               |
+| GET    | `/total` | Total balance in the user's base currency       |
+| GET    | `/:id`   | Get an account                                  |
+| PATCH  | `/:id`   | Update an account (currency can't be changed)   |
+| DELETE | `/:id`   | Delete an account                               |
 
 ### Categories: `/api/categories` (auth required)
 
-| Method | Path   | Description                          |
-| ------ | ------ | ------------------------------------ |
-| GET    | `/`    | List categories. Query: `type`       |
-| POST   | `/`    | Create a category                    |
-| GET    | `/:id` | Get a category                       |
-| PATCH  | `/:id` | Update a category                    |
-| DELETE | `/:id` | Delete a category                    |
+| Method | Path   | Description                    |
+| ------ | ------ | ------------------------------ |
+| GET    | `/`    | List categories. Query: `type` |
+| POST   | `/`    | Create a category              |
+| GET    | `/:id` | Get a category                 |
+| PATCH  | `/:id` | Update a category              |
+| DELETE | `/:id` | Delete a category              |
 
 ### Transactions: `/api/transactions` (auth required)
 
-| Method | Path   | Description           |
-| ------ | ------ | --------------------- |
-| GET    | `/`    | List transactions     |
-| POST   | `/`    | Create a transaction  |
-| GET    | `/:id` | Get a transaction     |
-| PATCH  | `/:id` | Update a transaction  |
-| DELETE | `/:id` | Delete a transaction  |
+| Method | Path   | Description          |
+| ------ | ------ | -------------------- |
+| GET    | `/`    | List transactions    |
+| POST   | `/`    | Create a transaction |
+| GET    | `/:id` | Get a transaction    |
+| PATCH  | `/:id` | Update a transaction |
+| DELETE | `/:id` | Delete a transaction |
 
 Query parameters for `GET /api/transactions` (all optional, ranges are inclusive):
 
-| Param                     | Example                 |
-| ------------------------- | ----------------------- |
-| `accountIds`              | `?accountIds=uuid1,uuid2` |
-| `categoryIds`             | `?categoryIds=uuid1`    |
-| `type`                    | `EXPENSE` or `INCOME`   |
-| `from`, `to`              | `2026-11-01`            |
-| `minAmount`, `maxAmount`  | `100`, `500`            |
-| `search`                  | `coffee`                |
-| `page`, `limit`           | `1`, `20` (max 100)     |
+| Param                    | Example                   |
+| ------------------------ | ------------------------- |
+| `accountIds`             | `?accountIds=uuid1,uuid2` |
+| `categoryIds`            | `?categoryIds=uuid1`      |
+| `type`                   | `EXPENSE` or `INCOME`     |
+| `from`, `to`             | `2026-11-01`              |
+| `minAmount`, `maxAmount` | `100`, `500`              |
+| `search`                 | `coffee`                  |
+| `page`, `limit`          | `1`, `20` (max 100)       |
 
 Amounts are always positive: whether a transaction is income or expense comes from its category type.
 

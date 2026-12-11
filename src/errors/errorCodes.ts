@@ -2,50 +2,50 @@
 // so a code must name one situation: two different problems never share a code.
 // `message` stays in English and is meant for logs and Swagger, not for users.
 export const ERROR_CODES = [
-    // generic: request format, auth, limits, unexpected failures
-    'VALIDATION_ERROR',
-    'INVALID_JSON',
-    'BAD_REQUEST',
-    'UNAUTHORIZED',
-    'FORBIDDEN',
-    'NOT_FOUND',
-    'CONFLICT',
-    'FK_ERROR',
-    'TOO_MANY_REQUESTS',
-    'SERVICE_UNAVAILABLE',
-    'INTERNAL',
+  // generic: request format, auth, limits, unexpected failures
+  'VALIDATION_ERROR',
+  'INVALID_JSON',
+  'BAD_REQUEST',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'CONFLICT',
+  'FK_ERROR',
+  'TOO_MANY_REQUESTS',
+  'SERVICE_UNAVAILABLE',
+  'INTERNAL',
 
-    // auth
-    'EMAIL_TAKEN',
-    'INVALID_CREDENTIALS',
-    'USER_BLOCKED',
-    'USER_NOT_FOUND',
-    'INVALID_VERIFICATION_LINK',
-    'EMAIL_ALREADY_VERIFIED',
-    'INVALID_RESET_LINK',
-    'EMAIL_SEND_FAILED',
+  // auth
+  'EMAIL_TAKEN',
+  'INVALID_CREDENTIALS',
+  'USER_BLOCKED',
+  'USER_NOT_FOUND',
+  'INVALID_VERIFICATION_LINK',
+  'EMAIL_ALREADY_VERIFIED',
+  'INVALID_RESET_LINK',
+  'EMAIL_SEND_FAILED',
 
-    // settings
-    'PASSWORD_NOT_SET',
-    'INVALID_PASSWORD',
-    'PASSWORD_UNCHANGED',
-    'ARCHIVED_ACCOUNT_AS_DEFAULT',
+  // settings
+  'PASSWORD_NOT_SET',
+  'INVALID_PASSWORD',
+  'PASSWORD_UNCHANGED',
+  'ARCHIVED_ACCOUNT_AS_DEFAULT',
 
-    // accounts
-    'ACCOUNT_NOT_FOUND',
-    'ACCOUNT_NAME_TAKEN',
-    'ACCOUNT_CURRENCY_LOCKED',
-    'ACCOUNT_ARCHIVED',
-    'RATES_UNAVAILABLE',
+  // accounts
+  'ACCOUNT_NOT_FOUND',
+  'ACCOUNT_NAME_TAKEN',
+  'ACCOUNT_CURRENCY_LOCKED',
+  'ACCOUNT_ARCHIVED',
+  'RATES_UNAVAILABLE',
 
-    // categories
-    'CATEGORY_NOT_FOUND',
-    'CATEGORY_NAME_TAKEN',
-    'CATEGORY_HAS_TRANSACTIONS',
+  // categories
+  'CATEGORY_NOT_FOUND',
+  'CATEGORY_NAME_TAKEN',
+  'CATEGORY_HAS_TRANSACTIONS',
 
-    // transactions
-    'TRANSACTION_NOT_FOUND',
-    'DEFAULT_ACCOUNT_NOT_SET',
+  // transactions
+  'TRANSACTION_NOT_FOUND',
+  'DEFAULT_ACCOUNT_NOT_SET',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

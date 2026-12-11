@@ -3,20 +3,19 @@ import { ERROR_CODES, type ErrorCode } from '../errors/errorCodes.js';
 import { UKRAINIAN_FOR } from '../lib/i18n.js';
 
 const errorSchema = (codes: readonly [ErrorCode, ...ErrorCode[]]) =>
-    z.object({
-        success: z.literal(false),
-        error: z.object({
-            code: z.enum(codes).meta({ description: 'Show the user a text by this code, not `message`' }),
-            message: z.string().meta({ description: 'English, for developers only' }),
-            details: z.unknown().optional(),
-        }),
-    });
+  z.object({
+    success: z.literal(false),
+    error: z.object({
+      code: z.enum(codes).meta({ description: 'Show the user a text by this code, not `message`' }),
+      message: z.string().meta({ description: 'English, for developers only' }),
+      details: z.unknown().optional(),
+    }),
+  });
 
 // every code the API can return
 export const errorResponseSchema = errorSchema(ERROR_CODES).meta({ id: 'ErrorResponse' }); // id → потрапить у components/schemas
 
-export const ok = <T extends z.ZodType>(data: T) =>
-    z.object({ success: z.literal(true), data });
+export const ok = <T extends z.ZodType>(data: T) => z.object({ success: z.literal(true), data });
 
 export const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 
@@ -27,21 +26,29 @@ export const dateTime = z.iso.datetime().meta({ example: '2026-11-16T10:00:00.00
 // errorResponse('Invalid email or password', 'INVALID_CREDENTIALS') → відповідь, де code — лише перелічені коди.
 // Без кодів — загальна ErrorResponse з усіма кодами
 export const errorResponse = (description: string, ...codes: ErrorCode[]) => ({
-    description,
-    content: json(codes.length > 0 ? errorSchema(codes as [ErrorCode, ...ErrorCode[]]) : errorResponseSchema),
+  description,
+  content: json(
+    codes.length > 0 ? errorSchema(codes as [ErrorCode, ...ErrorCode[]]) : errorResponseSchema,
+  ),
 });
 
 // every route behind requireAuth can answer 401
-export const unauthorized = errorResponse('Missing/invalid access token or session revoked', 'UNAUTHORIZED');
+export const unauthorized = errorResponse(
+  'Missing/invalid access token or session revoked',
+  'UNAUTHORIZED',
+);
 
 // for routes that send an email: requestParams: { header: emailLanguageHeader }.
 // Documented as a plain string: the browser's full value ("en-US,en;q=0.9") is valid too
 export const emailLanguageHeader = z.object({
-    'accept-language': z.string().optional().meta({
-        description:
-            `Мова листа за першою мовою користувача: ${UKRAINIAN_FOR.join(', ')} → українська, ` +
-            `будь-яка інша або відсутня → англійська. Фронт шле мову з localStorage, без неї спрацює значення браузера`,
-        example: 'en',
+  'accept-language': z
+    .string()
+    .optional()
+    .meta({
+      description:
+        `Мова листа за першою мовою користувача: ${UKRAINIAN_FOR.join(', ')} → українська, ` +
+        `будь-яка інша або відсутня → англійська. Фронт шле мову з localStorage, без неї спрацює значення браузера`,
+      example: 'en',
     }),
 });
 
