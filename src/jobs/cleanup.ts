@@ -14,6 +14,11 @@ export async function cleanupExpired() {
         where: { expiresAt: { lt: now } },
     });
 
+    // the lists already hide expired invitations (expiresAt > now), this only keeps the table from growing
+    const invitations = await prisma.accountInvitation.deleteMany({
+        where: { expiresAt: { lt: now } },
+    });
+
     const sessions = await prisma.session.deleteMany({
         where: {
             OR: [
@@ -25,6 +30,7 @@ export async function cleanupExpired() {
     });
 
     console.log(
-        `[cleanup] removed ${tokens.count} verification tokens, ${resetTokens.count} password reset tokens, ${sessions.count} sessions`,
+        `[cleanup] removed ${tokens.count} verification tokens, ${resetTokens.count} password reset tokens, ` +
+            `${invitations.count} invitations, ${sessions.count} sessions`,
     );
 }

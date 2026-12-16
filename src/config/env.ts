@@ -14,6 +14,7 @@ const envSchema = z.object({
     JWT_EXPIRES_IN: z.string().default('15m'),
     REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
     SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
+    INVITATION_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
     //   // CORS / фронтенд
     // Адреси фронта і бекенда (з протоколом і портом)

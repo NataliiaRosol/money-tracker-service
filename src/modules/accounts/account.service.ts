@@ -2,6 +2,9 @@ import { AppError } from "../../errors/AppError.js";
 import { Prisma, type CategoryType } from "../../generated/prisma/browser.js";
 import { convert, getExchangeRates } from "../../lib/currency.js";
 import { prisma } from "../../lib/prisma.js";
+import { getCategories } from "../categories/category.service.js";
+import type { ListCategoriesQuery } from "../categories/category.schema.js";
+import { accessibleAccounts, assertAccountOwner, getAccountAccess, type AccountAccessRole } from "./account.access.js";
 import type { CreateAccountInput, ListAccountsQuery, UpdateAccountInput } from "./account.schema.js";
 
 async function sumByAccount(accountIds: string[], type: CategoryType, range: { from?: Date; to?: Date } = {}) {
@@ -58,6 +61,36 @@ async function getDefaultAccountId(userId: string) {
     return user?.defaultAccountId ?? null;
 }
 
+// the same short user in owner and members. name is optional, so email is there for the client to fall back to
+const accountUserSelect = { id: true, name: true, email: true, avatarUrl: true } satisfies Prisma.UserSelect;
+
+// whose the account is and who it's shared with: every account response carries both
+const accountSharingInclude = {
+    owner: { select: accountUserSelect },
+    members: {
+        select: { role: true, user: { select: accountUserSelect } },
+        orderBy: { createdAt: 'asc' },
+    },
+} satisfies Prisma.AccountInclude;
+
+type AccountSharing = Prisma.AccountGetPayload<{ include: typeof accountSharingInclude }>;
+
+// sharing fields, the same in the list, a single account and a new one. All members are listed to everyone
+// with access, like GET /accounts/:id/members: the owner sees whom they shared it with, a member sees with whom
+function sharingOf(account: Pick<AccountSharing, 'ownerId' | 'owner' | 'members'>, userId: string) {
+    const isMine = account.ownerId === userId;
+    // the owner is decided by ownerId (AccountRole has no OWNER); accessibleAccounts guarantees
+    // that anyone else who got this account is one of the members
+    const role: AccountAccessRole = isMine ? 'OWNER' : account.members.find((m) => m.user.id === userId)!.role;
+    return {
+        owner: account.owner,
+        members: account.members.map(({ user, role }) => ({ ...user, role })),
+        isShared: account.members.length > 0,
+        isMine,
+        role,
+    };
+}
+
 // only existence matters, so it stops at the first row instead of counting all of them
 async function accountHasTransactions(accountId: string) {
     const transaction = await prisma.transaction.findFirst({
@@ -71,10 +104,11 @@ async function accountHasTransactions(accountId: string) {
 export async function getAccounts(userId: string, query: ListAccountsQuery) {
     const accounts = await prisma.account.findMany({
         where: {
-            ownerId: userId,
+            ...accessibleAccounts(userId),
             ...(query.type && { type: query.type }),
             ...(query.includeArchived === false && { archived: false }),
         },
+        include: accountSharingInclude,
         orderBy: [{ archived: 'asc' }, { name: 'asc' }],
     });
 
@@ -83,10 +117,10 @@ export async function getAccounts(userId: string, query: ListAccountsQuery) {
         getDefaultAccountId(userId),
     ]);
 
-    return accounts.map((account) => ({
+    return accounts.map(({ owner, members, ...account }) => ({
         ...account,
         ...totalsOf(account),
-        isMine: account.ownerId === userId,
+        ...sharingOf({ ownerId: account.ownerId, owner, members }, userId),
         isDefault: account.id === defaultAccountId,
     }));
 }
@@ -96,7 +130,8 @@ export async function getAccounts(userId: string, query: ListAccountsQuery) {
 export async function getTotalBalance(userId: string) {
     const [user, accounts, rates] = await Promise.all([
         prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true } }),
-        // archived and "not in total" accounts are filtered out here, so their transactions aren't summed at all
+        // archived and "not in total" accounts are filtered out here, so their transactions aren't summed at all.
+        // Only the user's own accounts: shared ones belong to someone else's money, so they stay out of the total
         prisma.account.findMany({
             where: { ownerId: userId, archived: false, includeInTotal: true },
             select: { id: true, currency: true, initialBalance: true },
@@ -148,16 +183,19 @@ export async function getTotalBalance(userId: string) {
 }
 
 export async function getAccountById(userId: string, accountId: string) {
-    const account = await prisma.account.findUnique({
+    const found = await prisma.account.findFirst({
         where: {
             id: accountId,
-            ownerId: userId,
-        }
+            ...accessibleAccounts(userId),
+        },
+        include: accountSharingInclude,
     });
 
-    if (!account) {
+    if (!found) {
         throw AppError.notFound("Account not found");
     }
+
+    const { owner, members, ...account } = found;
 
     const [totalsOf, defaultAccountId, hasTransactions] = await Promise.all([
         getAccountTotals([account.id]),
@@ -168,11 +206,18 @@ export async function getAccountById(userId: string, accountId: string) {
     return {
         ...account,
         ...totalsOf(account),
-        isMine: account.ownerId === userId,
+        ...sharingOf({ ownerId: account.ownerId, owner, members }, userId),
         isDefault: account.id === defaultAccountId,
         // the edit form unlocks the currency field only while this is false
         hasTransactions,
     };
+}
+
+// the categories a transaction in this account can use: always the owner's, so an editor picks
+// from the same list as the owner. Any member can read them: a VIEWER needs them for filters
+export async function getAccountCategories(userId: string, accountId: string, query: ListCategoriesQuery) {
+    const { ownerId } = await getAccountAccess(userId, accountId);
+    return getCategories(ownerId, query);
 }
 
 export async function createAccount(userId: string, data: CreateAccountInput) {
@@ -197,27 +242,33 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
             icon: data.icon ?? null,
             color: data.color ?? null,
             includeInTotal: data.includeInTotal ?? data.type !== 'SAVINGS',
-        }
+        },
+        // members is always empty here, but the owner has to be loaded anyway, and the same include
+        // keeps the response in the same shape as getAccountById
+        include: accountSharingInclude,
     });
 
+    const { owner, members, ...rest } = account;
+
     // a new account has no transactions yet, so the totals are known without querying.
-    // The flags too: the user just created it, and nothing sets a new account as the default
+    // isDefault too: nothing sets a new account as the default.
+    // Same shape as getAccountById, so the client handles every account response the same way
     const zero = new Prisma.Decimal(0);
     return {
-        ...account,
-        balance: account.initialBalance,
+        ...rest,
+        balance: rest.initialBalance,
         monthIncome: zero,
         monthExpense: zero,
-        isMine: true,
+        ...sharingOf({ ownerId: rest.ownerId, owner, members }, userId),
         isDefault: false,
         hasTransactions: false,
     };
 }
 
 export async function updateAccount(userId: string, accountId: string, data: UpdateAccountInput) {
-    const account = await prisma.account.findFirst({
-        where: { id: accountId, ownerId: userId },
-    });
+    // a member sees the account (GET works for them), so they get 403 here, not 404
+    await assertAccountOwner(userId, accountId);
+    const account = await prisma.account.findUnique({ where: { id: accountId } });
     if (!account) throw AppError.notFound('Account not found');
 
     if (data.name !== undefined) {
@@ -267,8 +318,10 @@ export async function updateAccount(userId: string, accountId: string, data: Upd
 
 
 export async function deleteAccount(userId: string, accountId: string) {
-    const { count } = await prisma.account.deleteMany({
-        where: { id: accountId, ownerId: userId },
-    });
+    // a member gets 403, as in updateAccount
+    await assertAccountOwner(userId, accountId);
+
+    // members and pending invitations go with it (onDelete: Cascade)
+    const { count } = await prisma.account.deleteMany({ where: { id: accountId } });
     if (count === 0) throw AppError.notFound('Account not found');
 }

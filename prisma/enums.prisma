@@ -15,8 +15,9 @@ enum AccountType {
     OTHER
 }
 
+// роль учасника спільного рахунку (AccountMember, AccountInvitation).
+// OWNER тут немає: власник — це Account.ownerId, тож база не дасть записати учасника-"власника"
 enum AccountRole {
-    OWNER
     EDITOR
     VIEWER
 }

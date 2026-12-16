@@ -6,6 +6,7 @@ import { requireAuth } from "../middlewares/requireAuth.js";
 import { accountRouter } from "../modules/accounts/account.routes.js";
 import { transactionsRouter } from "../modules/transactions/transactions.routes.js";
 import { settingsRouter } from "../modules/settings/settings.routes.js";
+import { invitationRouter } from "../modules/invitations/invitation.routes.js";
 
 export const apiRouter = Router();
 
@@ -15,3 +16,4 @@ apiRouter.use('/categories', requireAuth, categoryRouter);
 apiRouter.use('/accounts', requireAuth, accountRouter);
 apiRouter.use('/transactions', requireAuth, transactionsRouter);
 apiRouter.use('/settings', requireAuth, settingsRouter);
+apiRouter.use('/invitations', requireAuth, invitationRouter);

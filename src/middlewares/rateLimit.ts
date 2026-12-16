@@ -47,6 +47,17 @@ export const emailSendLimiter = rateLimit({
     keyGenerator: (req) => req.userId,
 });
 
+// every invitation sends an email to an address the owner typed in, so without a limit the endpoint could be
+// used to spam strangers. Looser than emailSendLimiter: inviting a few people in a row is normal.
+// Failed requests (not the owner, already a member) sent nothing, so they don't count. Keyed by user, after requireAuth
+export const invitationSendLimiter = rateLimit({
+    ...baseOptions,
+    windowMs: HOUR,
+    limit: 20,
+    skipFailedRequests: true,
+    keyGenerator: (req) => req.userId,
+});
+
 // "forgot password" is public and sends emails, so it's limited twice.
 // By IP: one client can't send links to lots of different addresses
 export const passwordResetIpLimiter = rateLimit({

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
+import { listCategoriesQuerySchema } from "../categories/category.schema.js";
 import { accountIdParamsSchema, createAccountSchema, listAccountsQuerySchema, updateAccountSchema } from "./account.schema.js";
-import { createAccount, deleteAccount, getAccountById, getAccounts, getTotalBalance, updateAccount } from "./account.service.js";
+import { createAccount, deleteAccount, getAccountById, getAccountCategories, getAccounts, getTotalBalance, updateAccount } from "./account.service.js";
 
 
 export async function getAccountsController(req: Request, res: Response) {
@@ -24,6 +25,13 @@ export async function getAccountController(req: Request, res: Response) {
     const { id } = accountIdParamsSchema.parse(req.params);
     const account = await getAccountById(req.userId, id);
     res.status(200).json({ success: true, data: account });
+}
+
+export async function getAccountCategoriesController(req: Request, res: Response) {
+    const { id } = accountIdParamsSchema.parse(req.params);
+    const query = listCategoriesQuerySchema.parse(req.query);
+    const categories = await getAccountCategories(req.userId, id, query);
+    res.status(200).json({ success: true, data: categories });
 }
 
 export async function updateAccountController(req: Request, res: Response) {

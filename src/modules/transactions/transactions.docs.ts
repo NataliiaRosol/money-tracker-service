@@ -40,23 +40,19 @@ const transactionBaseSchema = z.object({
     updatedAt: dateTime,
     account: transactionAccountSchema,
     category: transactionCategorySchema,
+    // хто додав транзакцію: у спільному рахунку від цього залежить, чи може EDITOR її змінити
+    author: z
+        .object({
+            id: z.uuid(),
+            name: z.string().meta({ example: 'Test User' }).nullable(),
+            avatarUrl: z.string().nullable(),
+        })
+        .nullable()
+        .meta({ description: 'Who added the transaction; null if the author was deleted' }),
 });
 
-// список і створення
+// один формат для списку, однієї транзакції, створення й оновлення (transactionInclude у сервісі)
 export const transactionSchema = transactionBaseSchema.meta({ id: 'Transaction' });
-
-// одна транзакція і оновлення: + автор (transactionDetailsInclude)
-const transactionDetailsSchema = transactionBaseSchema
-    .extend({
-        author: z
-            .object({
-                id: z.uuid(),
-                name: z.string().meta({ example: 'Test User' }).nullable(),
-                avatarUrl: z.string().nullable(),
-            })
-            .nullable(),
-    })
-    .meta({ id: 'TransactionDetails' });
 
 const paginationMetaSchema = z
     .object({
@@ -75,6 +71,10 @@ const transactionListResponseSchema = z.object({
 });
 
 const transactionNotFound = errorResponse('Transaction not found');
+// у спільному рахунку VIEWER бачить транзакції, але не може їх створювати, змінювати чи видаляти
+const viewerForbidden = errorResponse('The user is a VIEWER of the account: they can only read it');
+// змінювати й видаляти: власник — будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам
+const editRules = 'Власник змінює будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам (author), VIEWER — жодних.';
 
 export const transactionPaths: ZodOpenApiPathsObject = {
     '/transactions': {
@@ -82,8 +82,9 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             tags: ['Transactions'],
             summary: 'Список транзакцій',
             description:
-                'Транзакції з рахунків юзера, з пагінацією. Діапазони from/to і minAmount/maxAmount включно. ' +
-                'type фільтрує за типом категорії.',
+                'Транзакції з усіх рахунків, до яких юзер має доступ: своїх і спільних, де він учасник. ' +
+                'З пагінацією, у кожної є author (хто її додав). Діапазони from/to і minAmount/maxAmount включно. ' +
+                'type фільтрує за типом категорії, accountIds — за рахунками (чужі й недоступні просто нічого не дають).',
             requestParams: { query: listTransactionsQuerySchema },
             responses: {
                 '200': { description: 'OK', content: json(transactionListResponseSchema) },
@@ -97,12 +98,14 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             description:
                 'Без accountId береться дефолтний рахунок юзера (PATCH /settings/default-account). ' +
                 'Рахунок не може бути архівним. amount завжди додатний: дохід це чи витрата, визначає категорія. ' +
-                'Відповідь без author (він є в GET /transactions/{id}).',
+                'Категорія має належати власнику рахунку (GET /accounts/{id}/categories). ' +
+                'author — поточний юзер.',
             requestBody: { content: json(createTransactionSchema) },
             responses: {
                 '201': { description: 'Created', content: json(ok(transactionSchema)) },
                 '400': errorResponse('Validation error, no default account is set, or the account is archived'),
                 '401': unauthorized,
+                '403': viewerForbidden,
                 '404': errorResponse('Account or category not found'),
             },
         },
@@ -114,7 +117,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             summary: 'Одна транзакція',
             requestParams: { path: transactionIdParamsSchema },
             responses: {
-                '200': { description: 'OK', content: json(ok(transactionDetailsSchema)) },
+                '200': { description: 'OK', content: json(ok(transactionSchema)) },
                 '400': errorResponse('Invalid id'),
                 '401': unauthorized,
                 '404': transactionNotFound,
@@ -125,24 +128,31 @@ export const transactionPaths: ZodOpenApiPathsObject = {
             summary: 'Оновити транзакцію',
             description:
                 'Потрібне хоча б одне поле. description: null або "" прибирає опис. ' +
-                'Новий рахунок не може бути архівним.',
+                'Новий рахунок не може бути архівним і має належати тому самому власнику. ' +
+                'Категорія має належати власнику рахунку (GET /accounts/{id}/categories). ' +
+                editRules,
             requestParams: { path: transactionIdParamsSchema },
             requestBody: { content: json(updateTransactionSchema) },
             responses: {
-                '200': { description: 'OK', content: json(ok(transactionDetailsSchema)) },
-                '400': errorResponse('Validation error or the account is archived'),
+                '200': { description: 'OK', content: json(ok(transactionSchema)) },
+                '400': errorResponse("Validation error, the new account is archived, or it belongs to another owner"),
                 '401': unauthorized,
+                '403': errorResponse(
+                    "The user is a VIEWER of the current or the new account, or an EDITOR changing someone else's transaction",
+                ),
                 '404': errorResponse('Transaction, account or category not found'),
             },
         },
         delete: {
             tags: ['Transactions'],
             summary: 'Видалити транзакцію',
+            description: editRules,
             requestParams: { path: transactionIdParamsSchema },
             responses: {
                 '204': { description: 'Deleted' },
                 '400': errorResponse('Invalid id'),
                 '401': unauthorized,
+                '403': errorResponse("The user is a VIEWER of the account, or an EDITOR deleting someone else's transaction"),
                 '404': transactionNotFound,
             },
         },

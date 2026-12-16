@@ -1,14 +1,27 @@
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { CURRENCIES } from '../../config/constants.js';
-import { AccountType } from '../../generated/prisma/enums.js';
+import { AccountRole, AccountType } from '../../generated/prisma/enums.js';
 import { dateTime, decimal, errorResponse, json, ok, unauthorized } from '../../docs/common.js';
+import { categorySchema } from '../categories/category.docs.js';
+import { listCategoriesQuerySchema } from '../categories/category.schema.js';
 import {
     accountIdParamsSchema,
     createAccountSchema,
     listAccountsQuerySchema,
     updateAccountSchema,
 } from './account.schema.js';
+
+// OWNER не зберігається в AccountRole (див. AccountAccessRole), тому додається тут
+const accessRole = z.enum(['OWNER', ...Object.values(AccountRole)]);
+
+// короткий юзер у owner і members (accountUserSelect у сервісі); name необовʼязкове, тож є email як запасний варіант
+const accountUserSchema = z.object({
+    id: z.uuid(),
+    name: z.string().nullable().meta({ example: 'John Doe' }),
+    email: z.email().meta({ example: 'user@example.com' }),
+    avatarUrl: z.string().nullable(),
+});
 
 // рядок з БД + підраховані суми + прапорці — для списку
 export const accountSchema = z
@@ -30,12 +43,21 @@ export const accountSchema = z
         monthExpense: decimal.meta({ description: 'Expense this month (UTC)', example: '18999.75' }),
         isMine: z.boolean().meta({ description: 'The current user is the owner' }),
         isDefault: z.boolean().meta({ description: 'Pre-selected account for new transactions' }),
+        role: accessRole.meta({
+            description:
+                "The current user's role: OWNER for their own account; EDITOR adds transactions and changes their own, VIEWER only reads",
+        }),
+        owner: accountUserSchema.meta({ description: 'Whose account it is; for a shared one, who shared it' }),
+        isShared: z.boolean().meta({ description: 'The account has at least one member besides the owner' }),
+        members: z
+            .array(accountUserSchema.extend({ role: z.enum(AccountRole) }))
+            .meta({ description: 'Who the account is shared with, the owner not included, in the order they joined' }),
     })
     .meta({ id: 'Account' });
 
 // один рахунок, створення і оновлення — те саме + hasTransactions для форми редагування.
 // У списку його немає, щоб не робити зайвий запит по транзакціях
-const accountDetailsSchema = accountSchema
+export const accountDetailsSchema = accountSchema
     .extend({
         hasTransactions: z.boolean().meta({ description: 'Account has at least one transaction. While false, currency can be changed' }),
     })
@@ -64,13 +86,18 @@ const totalBalanceSchema = z
     })
     .meta({ id: 'TotalBalance' });
 
+// учасник спільного рахунку бачить його, але змінювати, видаляти й керувати доступом може лише власник
+export const ownerOnly = errorResponse('The user is a member of the account, not its owner');
+
 export const accountPaths: ZodOpenApiPathsObject = {
     '/accounts': {
         get: {
             tags: ['Accounts'],
             summary: 'Список рахунків',
             description:
-                'Рахунки поточного юзера: спершу активні, потім архівні, всередині за назвою. ' +
+                'Свої рахунки юзера і спільні, де він учасник (їх видно за isMine і role). ' +
+                'isShared і members показують, з ким рахунок поділено, owner — чий він. ' +
+                'спершу активні, потім архівні, всередині за назвою. ' +
                 'Архівні повертаються тільки з includeArchived=true.',
             requestParams: { query: listAccountsQuerySchema },
             responses: {
@@ -135,6 +162,7 @@ export const accountPaths: ZodOpenApiPathsObject = {
                 '200': { description: 'OK', content: json(ok(accountDetailsSchema)) },
                 '400': errorResponse('Validation error'),
                 '401': unauthorized,
+                '403': ownerOnly,
                 '404': errorResponse('Account not found'),
                 '409': errorResponse('Account with this name already exists, or currency change on an account with transactions'),
             },
@@ -142,11 +170,32 @@ export const accountPaths: ZodOpenApiPathsObject = {
         delete: {
             tags: ['Accounts'],
             summary: 'Видалити рахунок',
-            description: 'Видаляє рахунок разом з усіма його транзакціями.',
+            description:
+                'Видаляє рахунок разом з усіма його транзакціями. У спільного рахунку учасники втрачають доступ, ' +
+                'а очікувані запрошення зникають.',
             requestParams: { path: accountIdParamsSchema },
             responses: {
                 '204': { description: 'Deleted' },
                 '400': errorResponse('Invalid id'),
+                '401': unauthorized,
+                '403': ownerOnly,
+                '404': errorResponse('Account not found'),
+            },
+        },
+    },
+
+    '/accounts/{id}/categories': {
+        get: {
+            tags: ['Accounts'],
+            summary: 'Категорії рахунку',
+            description:
+                'Категорії, які можна вибрати для транзакції в цьому рахунку: це завжди категорії власника рахунку. ' +
+                'У спільному рахунку редактор бере категорію звідси, а не з GET /categories. ' +
+                'Доступно кожному учаснику, зокрема VIEWER (для фільтрів). Порядок як у GET /categories.',
+            requestParams: { path: accountIdParamsSchema, query: listCategoriesQuerySchema },
+            responses: {
+                '200': { description: 'OK', content: json(ok(z.array(categorySchema))) },
+                '400': errorResponse('Validation error'),
                 '401': unauthorized,
                 '404': errorResponse('Account not found'),
             },
