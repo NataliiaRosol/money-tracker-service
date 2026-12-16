@@ -1,45 +1,50 @@
 import { CategoryType } from '../../generated/prisma/enums.js';
+import type { Language } from '../../lib/i18n.js';
 import type { CategoryIcon } from './category.icons.js';
 
 const { EXPENSE, INCOME } = CategoryType;
 
+// names are stored in the user's language once, at sign-up (see resolveLanguage: uk/ru → uk, else en).
+// After that they are the user's own categories: switching the UI language doesn't rename them
 const DEFAULTS = [
-    // Витрати
-    { name: 'Продукти', type: EXPENSE, icon: 'shopping-cart' },
-    { name: 'Кафе та ресторани', type: EXPENSE, icon: 'utensils' },
-    { name: 'Транспорт', type: EXPENSE, icon: 'bus' },
-    { name: 'Авто', type: EXPENSE, icon: 'car' },
-    { name: 'Житло', type: EXPENSE, icon: 'house' },
-    { name: 'Комунальні послуги', type: EXPENSE, icon: 'zap' },
-    { name: 'Зв\'язок та інтернет', type: EXPENSE, icon: 'wifi' },
-    { name: 'Здоров\'я', type: EXPENSE, icon: 'heart-pulse' },
-    { name: 'Краса та догляд', type: EXPENSE, icon: 'sparkles' },
-    { name: 'Одяг та взуття', type: EXPENSE, icon: 'shirt' },
-    { name: 'Розваги', type: EXPENSE, icon: 'gamepad-2' },
-    { name: 'Освіта', type: EXPENSE, icon: 'graduation-cap' },
-    { name: 'Подарунки', type: EXPENSE, icon: 'gift' },
-    { name: 'Подорожі', type: EXPENSE, icon: 'plane' },
-    { name: 'Підписки', type: EXPENSE, icon: 'repeat' },
-    { name: 'Дім', type: EXPENSE, icon: 'sofa' },
-    { name: 'Діти', type: EXPENSE, icon: 'baby' },
-    { name: 'Тварини', type: EXPENSE, icon: 'paw-print' },
-    { name: 'Інше', type: EXPENSE, icon: 'circle-ellipsis' },
+  // Витрати / Expenses
+  { name: { uk: 'Продукти', en: 'Groceries' }, type: EXPENSE, icon: 'shopping-cart' },
+  { name: { uk: 'Кафе та ресторани', en: 'Cafes & restaurants' }, type: EXPENSE, icon: 'utensils' },
+  { name: { uk: 'Транспорт', en: 'Transport' }, type: EXPENSE, icon: 'bus' },
+  { name: { uk: 'Авто', en: 'Car' }, type: EXPENSE, icon: 'car' },
+  { name: { uk: 'Житло', en: 'Housing' }, type: EXPENSE, icon: 'house' },
+  { name: { uk: 'Комунальні послуги', en: 'Utilities' }, type: EXPENSE, icon: 'zap' },
+  { name: { uk: "Зв'язок та інтернет", en: 'Phone & internet' }, type: EXPENSE, icon: 'wifi' },
+  { name: { uk: "Здоров'я", en: 'Health' }, type: EXPENSE, icon: 'heart-pulse' },
+  { name: { uk: 'Краса та догляд', en: 'Beauty & care' }, type: EXPENSE, icon: 'sparkles' },
+  { name: { uk: 'Одяг та взуття', en: 'Clothes & shoes' }, type: EXPENSE, icon: 'shirt' },
+  { name: { uk: 'Розваги', en: 'Entertainment' }, type: EXPENSE, icon: 'gamepad-2' },
+  { name: { uk: 'Освіта', en: 'Education' }, type: EXPENSE, icon: 'graduation-cap' },
+  { name: { uk: 'Подарунки', en: 'Gifts' }, type: EXPENSE, icon: 'gift' },
+  { name: { uk: 'Подорожі', en: 'Travel' }, type: EXPENSE, icon: 'plane' },
+  { name: { uk: 'Підписки', en: 'Subscriptions' }, type: EXPENSE, icon: 'repeat' },
+  { name: { uk: 'Дім', en: 'Home' }, type: EXPENSE, icon: 'sofa' },
+  { name: { uk: 'Діти', en: 'Kids' }, type: EXPENSE, icon: 'baby' },
+  { name: { uk: 'Тварини', en: 'Pets' }, type: EXPENSE, icon: 'paw-print' },
+  { name: { uk: 'Інше', en: 'Other' }, type: EXPENSE, icon: 'circle-ellipsis' },
 
-    // { name: 'Театр', type: EXPENSE, icon: 'drama' },
-    // { name: 'Фільми', type: EXPENSE, icon: 'film' },
-    // { name: 'Спортивні події', type: EXPENSE, icon: 'trophy' },
-    // { name: 'Робочі внески', type: EXPENSE, icon: 'briefcase' },
-    // { name: 'Благодійність', type: EXPENSE, icon: 'hand-heart' },
-    // { name: 'Техніка', type: EXPENSE, icon: 'smartphone' },
-    // { name: 'Оренда', type: EXPENSE, icon: 'key-round' },
+  // { name: { uk: 'Театр', en: 'Theatre' }, type: EXPENSE, icon: 'drama' },
+  // { name: { uk: 'Фільми', en: 'Movies' }, type: EXPENSE, icon: 'film' },
+  // { name: { uk: 'Спортивні події', en: 'Sports events' }, type: EXPENSE, icon: 'trophy' },
+  // { name: { uk: 'Робочі внески', en: 'Work expenses' }, type: EXPENSE, icon: 'briefcase' },
+  // { name: { uk: 'Благодійність', en: 'Charity' }, type: EXPENSE, icon: 'hand-heart' },
+  // { name: { uk: 'Техніка', en: 'Electronics' }, type: EXPENSE, icon: 'smartphone' },
+  // { name: { uk: 'Оренда', en: 'Rent' }, type: EXPENSE, icon: 'key-round' },
 
-    // Доходи
-    { name: 'Зарплата', type: INCOME, icon: 'wallet' },
-    { name: 'Фриланс', type: INCOME, icon: 'laptop' },
-    { name: 'Подарунки', type: INCOME, icon: 'gift' },
-    { name: 'Відсотки та кешбек', type: INCOME, icon: 'percent' },
-    { name: 'Продаж речей', type: INCOME, icon: 'tag' },
-    { name: 'Інше', type: INCOME, icon: 'circle-ellipsis' },
-] satisfies { name: string; type: CategoryType; icon: CategoryIcon }[];
+  // Доходи / Income
+  { name: { uk: 'Зарплата', en: 'Salary' }, type: INCOME, icon: 'wallet' },
+  { name: { uk: 'Фриланс', en: 'Freelance' }, type: INCOME, icon: 'laptop' },
+  { name: { uk: 'Подарунки', en: 'Gifts' }, type: INCOME, icon: 'gift' },
+  { name: { uk: 'Відсотки та кешбек', en: 'Interest & cashback' }, type: INCOME, icon: 'percent' },
+  { name: { uk: 'Продаж речей', en: 'Selling items' }, type: INCOME, icon: 'tag' },
+  { name: { uk: 'Інше', en: 'Other' }, type: INCOME, icon: 'circle-ellipsis' },
+] satisfies { name: Record<Language, string>; type: CategoryType; icon: CategoryIcon }[];
 
-export const DEFAULT_CATEGORIES = DEFAULTS.map((c) => ({ ...c, isDefault: true }));
+export function getDefaultCategories(lang: Language) {
+  return DEFAULTS.map((c) => ({ ...c, name: c.name[lang], isDefault: true }));
+}

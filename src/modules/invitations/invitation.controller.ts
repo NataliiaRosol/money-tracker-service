@@ -1,51 +1,55 @@
-import type { Request, Response } from "express";
-import { accountIdParamsSchema } from "../accounts/account.schema.js";
-import { accountInvitationParamsSchema, createInvitationSchema, invitationIdParamsSchema } from "./invitation.schema.js";
+import type { Request, Response } from 'express';
+import { accountIdParamsSchema } from '../accounts/account.schema.js';
 import {
-    acceptInvitation,
-    cancelInvitation,
-    createInvitation,
-    declineInvitation,
-    getAccountInvitations,
-    getMyInvitations,
-} from "./invitation.service.js";
+  accountInvitationParamsSchema,
+  createInvitationSchema,
+  invitationIdParamsSchema,
+} from './invitation.schema.js';
+import {
+  acceptInvitation,
+  cancelInvitation,
+  createInvitation,
+  declineInvitation,
+  getAccountInvitations,
+  getMyInvitations,
+} from './invitation.service.js';
 
 // /accounts/:id/invitations — the owner's side
 
 export async function createInvitationController(req: Request, res: Response) {
-    const { id } = accountIdParamsSchema.parse(req.params);
-    const data = createInvitationSchema.parse(req.body);
-    const invitation = await createInvitation(req.userId, id, data);
-    res.status(201).json({ success: true, data: invitation });
+  const { id } = accountIdParamsSchema.parse(req.params);
+  const data = createInvitationSchema.parse(req.body);
+  const invitation = await createInvitation(req.userId, id, data, req.language);
+  res.status(201).json({ success: true, data: invitation });
 }
 
 export async function getAccountInvitationsController(req: Request, res: Response) {
-    const { id } = accountIdParamsSchema.parse(req.params);
-    const invitations = await getAccountInvitations(req.userId, id);
-    res.status(200).json({ success: true, data: invitations });
+  const { id } = accountIdParamsSchema.parse(req.params);
+  const invitations = await getAccountInvitations(req.userId, id);
+  res.status(200).json({ success: true, data: invitations });
 }
 
 export async function cancelInvitationController(req: Request, res: Response) {
-    const { id, invitationId } = accountInvitationParamsSchema.parse(req.params);
-    await cancelInvitation(req.userId, id, invitationId);
-    res.status(204).send();
+  const { id, invitationId } = accountInvitationParamsSchema.parse(req.params);
+  await cancelInvitation(req.userId, id, invitationId);
+  res.status(204).send();
 }
 
 // /invitations — the invitee's side
 
 export async function getMyInvitationsController(req: Request, res: Response) {
-    const invitations = await getMyInvitations(req.userId);
-    res.status(200).json({ success: true, data: invitations });
+  const invitations = await getMyInvitations(req.userId);
+  res.status(200).json({ success: true, data: invitations });
 }
 
 export async function acceptInvitationController(req: Request, res: Response) {
-    const { id } = invitationIdParamsSchema.parse(req.params);
-    const account = await acceptInvitation(req.userId, id);
-    res.status(200).json({ success: true, data: account });
+  const { id } = invitationIdParamsSchema.parse(req.params);
+  const account = await acceptInvitation(req.userId, id);
+  res.status(200).json({ success: true, data: account });
 }
 
 export async function declineInvitationController(req: Request, res: Response) {
-    const { id } = invitationIdParamsSchema.parse(req.params);
-    await declineInvitation(req.userId, id);
-    res.status(204).send();
+  const { id } = invitationIdParamsSchema.parse(req.params);
+  await declineInvitation(req.userId, id);
+  res.status(204).send();
 }
