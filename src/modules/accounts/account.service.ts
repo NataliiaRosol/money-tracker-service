@@ -1,5 +1,5 @@
 import { AppError } from '../../errors/AppError.js';
-import { Prisma, type CategoryType } from '../../generated/prisma/browser.js';
+import { Prisma, type CategoryType } from '../../generated/prisma/client.js';
 import { convert, getExchangeRates } from '../../lib/currency.js';
 import { prisma } from '../../lib/prisma.js';
 import { getCategories } from '../categories/category.service.js';
@@ -299,10 +299,9 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
 }
 
 export async function updateAccount(userId: string, accountId: string, data: UpdateAccountInput) {
-  // a member sees the account (GET works for them), so they get 403 here, not 404
-  await assertAccountOwner(userId, accountId);
-  const account = await prisma.account.findUnique({ where: { id: accountId } });
-  if (!account) throw AppError.notFound('Account not found', 'ACCOUNT_NOT_FOUND');
+  // a member sees the account (GET works for them), so they get 403 here, not 404.
+  // The check already reads the account, so its currency comes from there
+  const { currency } = await assertAccountOwner(userId, accountId);
 
   if (data.name !== undefined) {
     const duplicate = await prisma.account.findFirst({
@@ -321,7 +320,7 @@ export async function updateAccount(userId: string, accountId: string, data: Upd
   // Sending the same currency is fine: the edit form may send all fields at once
   if (
     data.currency !== undefined &&
-    data.currency !== account.currency &&
+    data.currency !== currency &&
     (await accountHasTransactions(accountId))
   ) {
     throw AppError.conflict(
