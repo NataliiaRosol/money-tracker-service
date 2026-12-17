@@ -102,6 +102,30 @@ export async function getAccountInvitations(userId: string, accountId: string) {
   });
 }
 
+// the pending invitations from all of the user's own accounts at once, so the client doesn't ask every account.
+// Archived accounts are left out: their invitations can't be accepted (acceptInvitation cancels them),
+// and the ones nobody tried to accept show up again when the account is unarchived
+export async function getSentInvitations(userId: string) {
+  return prisma.accountInvitation.findMany({
+    where: {
+      account: { ownerId: userId, archived: false },
+      expiresAt: { gt: new Date() },
+    },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      expiresAt: true,
+      createdAt: true,
+      // the account id is also what DELETE /accounts/:id/invitations/:invitationId needs
+      account: {
+        select: { id: true, name: true, type: true, currency: true, icon: true, color: true },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
 export async function cancelInvitation(userId: string, accountId: string, invitationId: string) {
   await assertAccountOwner(userId, accountId);
 

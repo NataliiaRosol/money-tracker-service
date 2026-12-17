@@ -7,6 +7,7 @@ import {
   declineInvitationController,
   getAccountInvitationsController,
   getMyInvitationsController,
+  getSentInvitationsController,
 } from './invitation.controller.js';
 
 // /accounts/:id/invitations, mounted in account.routes.ts.
@@ -17,9 +18,11 @@ accountInvitationRouter.post('/', invitationSendLimiter, createInvitationControl
 accountInvitationRouter.get('/', getAccountInvitationsController);
 accountInvitationRouter.delete('/:invitationId', cancelInvitationController);
 
-// /invitations: the current user's incoming invitations
+// /invitations: the current user's incoming invitations,
+// /invitations/sent: the ones they sent from all their own accounts
 export const invitationRouter = Router();
 
 invitationRouter.get('/', getMyInvitationsController);
+invitationRouter.get('/sent', getSentInvitationsController);
 invitationRouter.post('/:id/accept', acceptInvitationController);
 invitationRouter.post('/:id/decline', declineInvitationController);

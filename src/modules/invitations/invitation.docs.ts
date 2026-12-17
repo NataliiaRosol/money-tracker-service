@@ -57,6 +57,25 @@ const incomingInvitationSchema = z
   })
   .meta({ id: 'IncomingInvitation' });
 
+// надіслане запрошення з будь-якого власного рахунку: account.id потрібен, щоб його скасувати
+const sentInvitationSchema = z
+  .object({
+    id: z.uuid(),
+    email: z.email().meta({ example: 'friend@example.com' }),
+    role: z.enum(AccountRole),
+    expiresAt: dateTime,
+    createdAt: dateTime,
+    account: z.object({
+      id: z.uuid(),
+      name: z.string().meta({ example: 'Сімейний бюджет' }),
+      type: z.enum(AccountType),
+      currency: z.enum(CURRENCIES),
+      icon: z.string().nullable(),
+      color: z.string().nullable(),
+    }),
+  })
+  .meta({ id: 'SentInvitation' });
+
 const ownerOrNotVerified = errorResponse(
   "The user isn't the account owner, or their email isn't verified",
   'NOT_ACCOUNT_OWNER',
@@ -153,6 +172,21 @@ export const invitationPaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '403': notVerified,
         '404': errorResponse('User not found', 'USER_NOT_FOUND'),
+      },
+    },
+  },
+
+  '/invitations/sent': {
+    get: {
+      tags: ['Invitations'],
+      summary: 'Надіслані запрошення',
+      description:
+        'Не прострочені запрошення з усіх власних рахунків поточного юзера, нові спершу. ' +
+        'Запрошень до архівних рахунків у списку немає: їх не можна прийняти, а після розархівування вони повертаються. ' +
+        'Скасувати — DELETE /accounts/{account.id}/invitations/{id}.',
+      responses: {
+        '200': { description: 'OK', content: json(ok(z.array(sentInvitationSchema))) },
+        '401': unauthorized,
       },
     },
   },

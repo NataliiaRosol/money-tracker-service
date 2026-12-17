@@ -12,6 +12,7 @@ import {
   declineInvitation,
   getAccountInvitations,
   getMyInvitations,
+  getSentInvitations,
 } from './invitation.service.js';
 
 // /accounts/:id/invitations — the owner's side
@@ -35,10 +36,15 @@ export async function cancelInvitationController(req: Request, res: Response) {
   res.status(204).send();
 }
 
-// /invitations — the invitee's side
+// /invitations — the invitee's side, and /invitations/sent — the owner's, across all their accounts
 
 export async function getMyInvitationsController(req: Request, res: Response) {
   const invitations = await getMyInvitations(req.userId);
+  res.status(200).json({ success: true, data: invitations });
+}
+
+export async function getSentInvitationsController(req: Request, res: Response) {
+  const invitations = await getSentInvitations(req.userId);
   res.status(200).json({ success: true, data: invitations });
 }
 
