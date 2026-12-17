@@ -188,7 +188,8 @@ export const accountPaths: ZodOpenApiPathsObject = {
       description:
         'Потрібне хоча б одне поле. currency можна змінити, лише поки в рахунку немає транзакцій ' +
         '(hasTransactions: false), інакше 409; та сама валюта проходить завжди. ' +
-        'icon або color: null їх прибирає. archived: true знімає рахунок з дефолтного.',
+        'icon або color: null їх прибирає. archived: true знімає рахунок з дефолтного й заморожує його транзакції: ' +
+        'нові не додаються, наявні не змінюються й не видаляються.',
       requestParams: { path: accountIdParamsSchema },
       requestBody: { content: json(updateAccountSchema) },
       responses: {

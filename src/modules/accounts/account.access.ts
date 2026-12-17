@@ -17,6 +17,7 @@ export type AccountAccess = {
   role: AccountAccessRole;
   ownerId: string; // категорії рахунку — це категорії власника
   archived: boolean;
+  currency: string; // суми транзакцій — у валюті рахунку, тож перенесення між валютами заборонене
 };
 
 // роль у рахунку + те, що потрібно перевіркам далі, одним запитом.
@@ -27,6 +28,7 @@ export async function getAccountAccess(userId: string, accountId: string): Promi
     select: {
       ownerId: true,
       archived: true,
+      currency: true,
       members: { where: { userId }, select: { role: true } },
     },
   });

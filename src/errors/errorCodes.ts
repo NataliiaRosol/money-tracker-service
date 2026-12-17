@@ -60,6 +60,8 @@ export const ERROR_CODES = [
   // transactions
   'TRANSACTION_NOT_FOUND',
   'DEFAULT_ACCOUNT_NOT_SET',
+  'TRANSACTION_OWNER_MISMATCH', // a move to an account of another owner: a move stays within one owner's accounts
+  'TRANSACTION_CURRENCY_MISMATCH', // a move to an account in another currency: amounts have no currency of their own
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

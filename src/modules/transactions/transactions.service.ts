@@ -36,27 +36,34 @@ async function assertCanEdit(userId: string, accountId: string) {
 }
 
 // changing or deleting an existing transaction: a VIEWER changes nothing, an EDITOR only the transactions
-// they added, the owner any in their account. authorId is null if the author was deleted: then only the owner can
+// they added, the owner any in their account. authorId is null if the author was deleted: then only the owner can.
+// An archived account is frozen: nobody, not even the owner, changes or deletes its transactions until it's unarchived.
+// Rights are checked first: a VIEWER gets 403, not a hint about the account's state
 async function assertCanModifyTransaction(
   userId: string,
   transaction: { accountId: string; authorId: string | null },
 ) {
-  const { role } = await assertCanEdit(userId, transaction.accountId);
+  const { role, archived } = await assertCanEdit(userId, transaction.accountId);
   if (role === 'EDITOR' && transaction.authorId !== userId) {
     throw AppError.forbidden('An editor can only change their own transactions');
   }
+  if (archived)
+    throw AppError.badRequest(
+      'Cannot change a transaction of an archived account',
+      'ACCOUNT_ARCHIVED',
+    );
 }
 
-// the user can edit the account, and it must not be archived: an archived account takes no new transactions.
-// Returns the owner: the category and a move are checked against them
+// the user can edit the account, and it must not be archived: an archived account is frozen and takes no new transactions.
+// Returns the owner and the currency: the category and a move are checked against them
 async function assertAccountWritable(userId: string, accountId: string) {
-  const { archived, ownerId } = await assertCanEdit(userId, accountId);
+  const { archived, ownerId, currency } = await assertCanEdit(userId, accountId);
   if (archived)
     throw AppError.badRequest(
       'Cannot add a transaction to an archived account',
       'ACCOUNT_ARCHIVED',
     );
-  return { ownerId };
+  return { ownerId, currency };
 }
 
 async function resolveAccountId(userId: string, accountId: string | undefined) {
@@ -162,10 +169,14 @@ export async function updateTransaction(
   data: UpdateTransactionInput,
 ) {
   // accessibleAccounts only proves the user can see it, so accountId and authorId are needed for the checks below,
-  // and the owner for the move check
+  // and the owner and currency for the move checks
   const transaction = await prisma.transaction.findFirst({
     where: { id: transactionId, account: accessibleAccounts(userId) },
-    select: { accountId: true, authorId: true, account: { select: { ownerId: true } } },
+    select: {
+      accountId: true,
+      authorId: true,
+      account: { select: { ownerId: true, currency: true } },
+    },
   });
   if (!transaction) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
 
@@ -188,6 +199,16 @@ export async function updateTransaction(
   if (target && target.ownerId !== transaction.account.ownerId) {
     throw AppError.badRequest(
       'A transaction can only be moved to another account of the same owner',
+      'TRANSACTION_OWNER_MISMATCH',
+    );
+  }
+
+  // the amount has no currency of its own, it's in the account's one: moving 100 UAH
+  // to a USD account would silently turn it into 100 USD (same reason as ACCOUNT_CURRENCY_LOCKED)
+  if (target && target.currency !== transaction.account.currency) {
+    throw AppError.badRequest(
+      'A transaction can only be moved to an account in the same currency',
+      'TRANSACTION_CURRENCY_MISMATCH',
     );
   }
 

@@ -87,7 +87,8 @@ const viewerForbidden = errorResponse(
 );
 // змінювати й видаляти: власник — будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам
 const editRules =
-  'Власник змінює будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам (author), VIEWER — жодних.';
+  'Власник змінює будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам (author), VIEWER — жодних. ' +
+  'Архівний рахунок заморожений: його транзакції не змінює й не видаляє ніхто, поки рахунок не розархівують.';
 
 export const transactionPaths: ZodOpenApiPathsObject = {
   '/transactions': {
@@ -150,7 +151,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
       summary: 'Оновити транзакцію',
       description:
         'Потрібне хоча б одне поле. description: null або "" прибирає опис. ' +
-        'Новий рахунок не може бути архівним і має належати тому самому власнику. ' +
+        'Новий рахунок не може бути архівним, має належати тому самому власнику й бути в тій самій валюті. ' +
         'Категорія має належати власнику рахунку (GET /accounts/{id}/categories). ' +
         editRules,
       requestParams: { path: transactionIdParamsSchema },
@@ -158,10 +159,11 @@ export const transactionPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(ok(transactionSchema)) },
         '400': errorResponse(
-          'Validation error, the new account is archived, or it belongs to another owner',
+          'Validation error, the current or the new account is archived, the new one belongs to another owner, or is in another currency',
           'VALIDATION_ERROR',
           'ACCOUNT_ARCHIVED',
-          'BAD_REQUEST',
+          'TRANSACTION_OWNER_MISMATCH',
+          'TRANSACTION_CURRENCY_MISMATCH',
         ),
         '401': unauthorized,
         '403': errorResponse(
@@ -183,7 +185,11 @@ export const transactionPaths: ZodOpenApiPathsObject = {
       requestParams: { path: transactionIdParamsSchema },
       responses: {
         '204': { description: 'Deleted' },
-        '400': errorResponse('Invalid id', 'VALIDATION_ERROR'),
+        '400': errorResponse(
+          'Invalid id, or the account is archived',
+          'VALIDATION_ERROR',
+          'ACCOUNT_ARCHIVED',
+        ),
         '401': unauthorized,
         '403': errorResponse(
           "The user is a VIEWER of the account, or an EDITOR deleting someone else's transaction",
