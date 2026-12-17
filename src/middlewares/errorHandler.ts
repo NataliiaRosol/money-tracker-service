@@ -26,6 +26,19 @@ function toAppError(err: unknown): AppError {
     return new AppError(400, 'Invalid JSON', 'INVALID_JSON');
   }
 
+  // інші 4xx від express.json(): 413 entity.too.large (тіло > 100kb), 415 charset.unsupported,
+  // 400 request.aborted... Це помилки клієнта, тож віддаємо їхній status, а не 500
+  if (
+    err instanceof Error &&
+    'status' in err &&
+    typeof err.status === 'number' &&
+    err.status >= 400 &&
+    err.status < 500
+  ) {
+    const code = err.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST';
+    return new AppError(err.status, err.message, code);
+  }
+
   return new AppError(500, 'Internal server error', 'INTERNAL');
 }
 

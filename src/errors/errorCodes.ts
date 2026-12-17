@@ -5,6 +5,7 @@ export const ERROR_CODES = [
   // generic: request format, auth, limits, unexpected failures
   'VALIDATION_ERROR',
   'INVALID_JSON',
+  'PAYLOAD_TOO_LARGE', // request body over the express.json() limit (100kb)
   'BAD_REQUEST',
   'UNAUTHORIZED',
   'FORBIDDEN',
