@@ -150,7 +150,7 @@ export async function getAccounts(userId: string, query: ListAccountsQuery) {
 // Balance and this month's income/expense of all included accounts,
 // converted to the user's base currency by NBU rates
 export async function getTotalBalance(userId: string) {
-  const [user, accounts, rates] = await Promise.all([
+  const [user, accounts] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true } }),
     // archived and "not in total" accounts are filtered out here, so their transactions aren't summed at all.
     // Only the user's own accounts: shared ones belong to someone else's money, so they stay out of the total
@@ -158,10 +158,15 @@ export async function getTotalBalance(userId: string) {
       where: { ownerId: userId, archived: false, includeInTotal: true },
       select: { id: true, currency: true, initialBalance: true },
     }),
-    getExchangeRates(),
   ]);
 
-  const totalsOf = await getAccountTotals(accounts.map((a) => a.id));
+  // NBU is asked only when there is something to convert: if every account is in the base currency,
+  // the total doesn't depend on rates and shouldn't fail when NBU is down
+  const needsRates = accounts.some((a) => a.currency !== user.baseCurrency);
+  const [totalsOf, rates] = await Promise.all([
+    getAccountTotals(accounts.map((a) => a.id)),
+    needsRates ? getExchangeRates() : null,
+  ]);
 
   const zero = new Prisma.Decimal(0);
   type Totals = { balance: Decimal; monthIncome: Decimal; monthExpense: Decimal };
@@ -200,8 +205,9 @@ export async function getTotalBalance(userId: string) {
     // how many accounts the total is made of, counted with the same filter
     accountsCount: accounts.length,
     byCurrency,
-    rates: rates.uah,
-    ratesDate: rates.date,
+    // null when nothing was converted, so no rates were fetched
+    rates: rates?.uah ?? null,
+    ratesDate: rates?.date ?? null,
   };
 }
 

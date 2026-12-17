@@ -95,11 +95,19 @@ const totalBalanceSchema = z
     byCurrency: z
       .array(currencyTotalsSchema)
       .meta({ description: 'Sums per currency, before conversion' }),
-    rates: z.record(z.enum(CURRENCIES), decimal).meta({
-      description: 'NBU rates: UAH per 1 unit of the currency',
-      example: { UAH: '1', USD: '41.25', EUR: '48.1' },
-    }),
-    ratesDate: z.iso.date().meta({ example: '2026-11-16' }),
+    rates: z
+      .record(z.enum(CURRENCIES), decimal)
+      .nullable()
+      .meta({
+        description:
+          'NBU rates: UAH per 1 unit of the currency. ' +
+          'null when every account is in the base currency, so nothing was converted',
+        example: { UAH: '1', USD: '41.25', EUR: '48.1' },
+      }),
+    ratesDate: z.iso
+      .date()
+      .nullable()
+      .meta({ description: 'null together with rates', example: '2026-11-16' }),
   })
   .meta({ id: 'TotalBalance' });
 
@@ -148,11 +156,16 @@ export const accountPaths: ZodOpenApiPathsObject = {
       summary: 'Загальний баланс',
       description:
         'Баланс і доходи/витрати за поточний місяць по неархівних рахунках з includeInTotal=true, ' +
-        'переведені в базову валюту юзера за курсом НБУ (кеш на годину).',
+        'переведені в базову валюту юзера за курсом НБУ (кеш на годину). ' +
+        'Курси запитуються лише тоді, коли є рахунок у валюті, відмінній від базової; ' +
+        'інакше rates і ratesDate — null.',
       responses: {
         '200': { description: 'OK', content: json(ok(totalBalanceSchema)) },
         '401': unauthorized,
-        '503': errorResponse('Exchange rates are temporarily unavailable', 'RATES_UNAVAILABLE'),
+        '503': errorResponse(
+          'Exchange rates are needed (an account is not in the base currency) but NBU is unavailable and there are no cached rates',
+          'RATES_UNAVAILABLE',
+        ),
       },
     },
   },
