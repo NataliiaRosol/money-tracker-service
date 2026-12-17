@@ -1,5 +1,5 @@
 import { AppError } from '../../errors/AppError.js';
-import type { Session, User } from '../../generated/prisma/client.js';
+import type { Prisma, Session } from '../../generated/prisma/client.js';
 import type { Language } from '../../lib/i18n.js';
 import { prisma } from '../../lib/prisma.js';
 import { getDefaultCategories } from '../categories/category.defaults.js';
@@ -26,10 +26,21 @@ const INVALID_REFRESH = 'Invalid or expired refresh token';
 // це паралельний запит того самого клієнта, а не крадіжка
 const REUSE_GRACE_MS = 10_000;
 
-export function toPublicUser(user: User) {
-  const { passwordHash: _, ...publicUser } = user;
-  return publicUser;
-}
+// поля юзера, які отримує клієнт (userSchema в auth.docs.ts). Перелічені поштучно: нова колонка User
+// не потрапить у відповіді, поки її не додадуть сюди свідомо. Поза переліком лишаються passwordHash,
+// googleId (зовнішній ідентифікатор), systemRole (поки нікому не потрібен) і isBlocked
+// (заблокований юзер не має сесії, тож у відповіді там завжди було б false)
+export const publicUserSelect = {
+  id: true,
+  email: true,
+  name: true,
+  avatarUrl: true,
+  emailVerifiedAt: true,
+  baseCurrency: true,
+  defaultAccountId: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.UserSelect;
 
 async function createSession(userId: string, meta: SessionMeta) {
   // прибираємо мертві сесії юзера — їхня історія токенів видаляється каскадно
@@ -68,39 +79,46 @@ export async function register(data: RegisterInput, meta: SessionMeta, lang: Lan
       passwordHash: await hashPassword(data.password),
       categories: { createMany: { data: getDefaultCategories(lang) } },
     },
+    select: publicUserSelect,
   });
 
   await trySendVerificationEmail(user, lang);
 
   const tokens = await createSession(user.id, meta);
-  return { user: toPublicUser(user), ...tokens };
+  return { user, ...tokens };
 }
 
 export async function login(data: LoginInput, meta: SessionMeta) {
-  const user = await prisma.user.findUnique({ where: { email: data.email } });
+  // passwordHash та isBlocked потрібні лише для перевірок нижче: вони відокремлюються від user,
+  // тож у відповідь іде тільки publicUserSelect
+  const found = await prisma.user.findUnique({
+    where: { email: data.email },
+    select: { ...publicUserSelect, passwordHash: true, isBlocked: true },
+  });
 
   // однакова помилка для "немає юзера" і "неправильний пароль",
-  // щоб не можна було перевірити, чи зареєстрований email.
+  // щоб не можна було перевірити, чи зареєстрований email
+  if (!found) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
+  const { passwordHash, isBlocked, ...user } = found;
   // passwordHash === null — юзер зареєструвався через Google, пароля в нього немає
-  if (!user || !user.passwordHash)
-    throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
+  if (!passwordHash) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
 
-  const isValid = await verifyPassword(user.passwordHash, data.password);
+  const isValid = await verifyPassword(passwordHash, data.password);
   if (!isValid) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
 
   // перевіряємо після пароля, щоб без пароля не можна було дізнатись, що акаунт заблокований
-  if (user.isBlocked) throw AppError.forbidden('User is blocked', 'USER_BLOCKED');
+  if (isBlocked) throw AppError.forbidden('User is blocked', 'USER_BLOCKED');
 
   const tokens = await createSession(user.id, meta);
-  return { user: toPublicUser(user), ...tokens };
+  return { user, ...tokens };
 }
 
 export async function getCurrentUser(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: publicUserSelect });
   // requireAuth уже перевірив сесію, але юзера могли видалити між цими запитами
   if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
 
-  return toPublicUser(user);
+  return user;
 }
 
 type SessionWithUser = Pick<Session, 'revokedAt' | 'expiresAt' | 'createdAt'> & {

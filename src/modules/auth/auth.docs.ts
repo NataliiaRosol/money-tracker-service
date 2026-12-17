@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { SystemRole } from '../../generated/prisma/enums.js';
 import { dateTime, emailLanguageHeader, errorResponse, json, ok } from '../../docs/common.js';
 import {
   forgotPasswordSchema,
@@ -11,7 +10,7 @@ import {
 } from './auth.schemas.js';
 import { REFRESH_COOKIE } from './tokens.js';
 
-// те, що повертає toPublicUser(): User без passwordHash.
+// поля з publicUserSelect в auth.service.ts: перелік явний, тож нова колонка User сюди сама не потрапить.
 // Дати в JSON приходять ISO-рядками, тому z.iso.datetime(), а не z.date()
 export const userSchema = z
   .object({
@@ -19,12 +18,9 @@ export const userSchema = z
     email: z.email().meta({ example: 'user@example.com' }),
     name: z.string().nullable().meta({ example: 'John Doe' }),
     avatarUrl: z.string().nullable(),
-    googleId: z.string().nullable(),
     emailVerifiedAt: dateTime.nullable(),
-    systemRole: z.enum(SystemRole),
     baseCurrency: z.string().meta({ example: 'UAH' }),
     defaultAccountId: z.uuid().nullable(),
-    isBlocked: z.boolean(),
     createdAt: dateTime,
     updatedAt: dateTime,
   })

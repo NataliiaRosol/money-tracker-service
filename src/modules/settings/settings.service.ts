@@ -1,8 +1,7 @@
 import { AppError } from '../../errors/AppError.js';
-import type { User } from '../../generated/prisma/client.js';
 import type { Language } from '../../lib/i18n.js';
 import { prisma } from '../../lib/prisma.js';
-import { toPublicUser } from '../auth/auth.service.js';
+import { publicUserSelect } from '../auth/auth.service.js';
 import { trySendVerificationEmail } from '../auth/emailVerification.service.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import type {
@@ -12,8 +11,12 @@ import type {
   UpdateProfileInput,
 } from './settings.schema.js';
 
+// passwordHash is only for verifyCurrentPassword: callers split it off before returning the user
 async function findUser(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { ...publicUserSelect, passwordHash: true },
+  });
   // requireAuth already checked the session, but the user could be deleted in between
   if (!user) throw AppError.notFound('User not found', 'USER_NOT_FOUND');
   return user;
@@ -21,22 +24,22 @@ async function findUser(userId: string) {
 
 // re-auth for sensitive changes: an access token alone (e.g. from an unattended open tab)
 // must not be enough to take over the account by changing its email or password
-async function verifyCurrentPassword(user: User, password: string) {
+async function verifyCurrentPassword(passwordHash: string | null, password: string) {
   // passwordHash === null — signed up via Google, there is no password to check
-  if (!user.passwordHash)
+  if (!passwordHash)
     throw AppError.badRequest('Password is not set for this account', 'PASSWORD_NOT_SET');
 
-  const isValid = await verifyPassword(user.passwordHash, password);
+  const isValid = await verifyPassword(passwordHash, password);
   // 400, not 401: on 401 the client would think the access token expired and refresh / log out
   if (!isValid) throw AppError.badRequest('Current password is incorrect', 'INVALID_PASSWORD');
 }
 
 export async function updateProfile(userId: string, data: UpdateProfileInput) {
-  const user = await prisma.user.update({
+  return prisma.user.update({
     where: { id: userId },
     data: { name: data.name },
+    select: publicUserSelect,
   });
-  return toPublicUser(user);
 }
 
 export async function setDefaultAccount(userId: string, data: SetDefaultAccountInput) {
@@ -55,11 +58,11 @@ export async function setDefaultAccount(userId: string, data: SetDefaultAccountI
       );
   }
 
-  const user = await prisma.user.update({
+  return prisma.user.update({
     where: { id: userId },
     data: { defaultAccountId: data.accountId },
+    select: publicUserSelect,
   });
-  return toPublicUser(user);
 }
 
 export async function changeEmail(
@@ -68,11 +71,11 @@ export async function changeEmail(
   data: ChangeEmailInput,
   lang: Language,
 ) {
-  const user = await findUser(userId);
+  const { passwordHash, ...user } = await findUser(userId);
   // password goes first, so without it you can't probe which emails are registered
-  await verifyCurrentPassword(user, data.currentPassword);
+  await verifyCurrentPassword(passwordHash, data.currentPassword);
 
-  if (data.email === user.email) return toPublicUser(user);
+  if (data.email === user.email) return user;
 
   // two simultaneous requests: the second one fails on unique email (P2002) → errorHandler returns 409
   const existing = await prisma.user.findUnique({
@@ -86,6 +89,7 @@ export async function changeEmail(
       where: { id: userId },
       // the new address hasn't been confirmed
       data: { email: data.email, emailVerifiedAt: null },
+      select: publicUserSelect,
     }),
     // reset links sent to the old address must stop working:
     // whoever can read that inbox must not get back into the account
@@ -101,12 +105,12 @@ export async function changeEmail(
   // also invalidates links sent to the old address
   await trySendVerificationEmail(updated, lang);
 
-  return toPublicUser(updated);
+  return updated;
 }
 
 export async function changePassword(userId: string, sessionId: string, data: ChangePasswordInput) {
-  const user = await findUser(userId);
-  await verifyCurrentPassword(user, data.currentPassword);
+  const { passwordHash: currentHash } = await findUser(userId);
+  await verifyCurrentPassword(currentHash, data.currentPassword);
   // checked here, not in the Zod schema, so the client gets its own code instead of VALIDATION_ERROR
   if (data.newPassword === data.currentPassword) {
     throw AppError.badRequest(
