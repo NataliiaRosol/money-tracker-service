@@ -31,7 +31,10 @@ async function assertCanEdit(userId: string, accountId: string) {
   // 404 when the user has no access at all, so it also covers "account doesn't exist"
   const access = await getAccountAccess(userId, accountId);
   if (access.role === 'VIEWER')
-    throw AppError.forbidden('You do not have permission to modify this account');
+    throw AppError.forbidden(
+      'You do not have permission to modify this account',
+      'VIEWER_CANNOT_EDIT',
+    );
   return access;
 }
 
@@ -45,7 +48,10 @@ async function assertCanModifyTransaction(
 ) {
   const { role, archived } = await assertCanEdit(userId, transaction.accountId);
   if (role === 'EDITOR' && transaction.authorId !== userId) {
-    throw AppError.forbidden('An editor can only change their own transactions');
+    throw AppError.forbidden(
+      'An editor can only change their own transactions',
+      'NOT_TRANSACTION_AUTHOR',
+    );
   }
   if (archived)
     throw AppError.badRequest(

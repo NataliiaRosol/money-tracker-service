@@ -83,7 +83,7 @@ const transactionNotFound = errorResponse('Transaction not found', 'TRANSACTION_
 // у спільному рахунку VIEWER бачить транзакції, але не може їх створювати, змінювати чи видаляти
 const viewerForbidden = errorResponse(
   'The user is a VIEWER of the account: they can only read it',
-  'FORBIDDEN',
+  'VIEWER_CANNOT_EDIT',
 );
 // змінювати й видаляти: власник — будь-які транзакції свого рахунку, EDITOR — лише ті, що додав сам
 const editRules =
@@ -168,7 +168,8 @@ export const transactionPaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '403': errorResponse(
           "The user is a VIEWER of the current or the new account, or an EDITOR changing someone else's transaction",
-          'FORBIDDEN',
+          'VIEWER_CANNOT_EDIT',
+          'NOT_TRANSACTION_AUTHOR',
         ),
         '404': errorResponse(
           'Transaction, account or category not found',
@@ -193,7 +194,8 @@ export const transactionPaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '403': errorResponse(
           "The user is a VIEWER of the account, or an EDITOR deleting someone else's transaction",
-          'FORBIDDEN',
+          'VIEWER_CANNOT_EDIT',
+          'NOT_TRANSACTION_AUTHOR',
         ),
         '404': transactionNotFound,
       },

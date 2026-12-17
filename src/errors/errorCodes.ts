@@ -39,6 +39,7 @@ export const ERROR_CODES = [
   'ACCOUNT_ARCHIVED',
   'RATES_UNAVAILABLE',
   'NOT_ACCOUNT_OWNER', // a member tries an owner-only action: change or delete the account, manage its access
+  'VIEWER_CANNOT_EDIT', // a VIEWER tries to add, change or delete a transaction: they can only read the account
 
   // invitations
   'EMAIL_NOT_VERIFIED', // invitations are matched by email, so only a verified one can use them
@@ -60,6 +61,7 @@ export const ERROR_CODES = [
   // transactions
   'TRANSACTION_NOT_FOUND',
   'DEFAULT_ACCOUNT_NOT_SET',
+  'NOT_TRANSACTION_AUTHOR', // an EDITOR changes or deletes a transaction someone else added
   'TRANSACTION_OWNER_MISMATCH', // a move to an account of another owner: a move stays within one owner's accounts
   'TRANSACTION_CURRENCY_MISMATCH', // a move to an account in another currency: amounts have no currency of their own
 ] as const;
