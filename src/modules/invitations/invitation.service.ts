@@ -13,6 +13,17 @@ import { invitationEmail } from './invitation.template.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// an invitation as the account owner sees it (AccountInvitation in invitation.docs.ts). Listed one by one,
+// so a new column (a token for accepting by link, say) stays out of responses until it's added here on purpose
+const invitationSelect = {
+  id: true,
+  accountId: true,
+  email: true,
+  role: true,
+  expiresAt: true,
+  createdAt: true,
+} satisfies Prisma.AccountInvitationSelect;
+
 // an invitation is tied to an email, and only a verified one proves the inbox is theirs:
 // otherwise anyone could sign up with someone else's address and see, accept or decline their invitations
 async function getVerifiedUser(userId: string): Promise<{ id: string; email: string }> {
@@ -87,6 +98,7 @@ export async function createInvitation(
     where: { accountId_email: { accountId, email: data.email } },
     create: { accountId, email: data.email, role: data.role, expiresAt },
     update: { role: data.role, expiresAt },
+    select: invitationSelect,
   });
 
   // sent on a repeat invitation too: it works as a reminder with the new role and deadline
@@ -99,6 +111,7 @@ export async function getAccountInvitations(userId: string, accountId: string) {
   return prisma.accountInvitation.findMany({
     where: { accountId, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: 'desc' },
+    select: invitationSelect,
   });
 }
 

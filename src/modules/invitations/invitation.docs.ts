@@ -19,7 +19,7 @@ import {
 } from './invitation.schema.js';
 
 // запрошення, як його бачить власник рахунку
-const accountInvitationSchema = z
+export const accountInvitationSchema = z
   .object({
     id: z.uuid(),
     accountId: z.uuid(),
@@ -31,7 +31,7 @@ const accountInvitationSchema = z
   .meta({ id: 'AccountInvitation' });
 
 // вхідне запрошення: email не потрібен (він і так юзера), зате є рахунок і хто запросив
-const incomingInvitationSchema = z
+export const incomingInvitationSchema = z
   .object({
     id: z.uuid(),
     role: z.enum(AccountRole),
@@ -58,7 +58,7 @@ const incomingInvitationSchema = z
   .meta({ id: 'IncomingInvitation' });
 
 // надіслане запрошення з будь-якого власного рахунку: account.id потрібен, щоб його скасувати
-const sentInvitationSchema = z
+export const sentInvitationSchema = z
   .object({
     id: z.uuid(),
     email: z.email().meta({ example: 'friend@example.com' }),

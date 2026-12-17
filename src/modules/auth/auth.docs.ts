@@ -35,7 +35,11 @@ const accessToken = z.string().meta({
   example: 'eyJhbGciOiJIUzI1NiJ9...',
 });
 
-const authResultSchema = z.object({ user: userSchema, accessToken }).meta({ id: 'AuthResult' });
+export const authResultSchema = z
+  .object({ user: userSchema, accessToken })
+  .meta({ id: 'AuthResult' });
+
+export const refreshResultSchema = z.object({ accessToken });
 
 const setRefreshCookie = z.object({
   'Set-Cookie': z.string().meta({
@@ -102,7 +106,7 @@ export const authPaths: ZodOpenApiPathsObject = {
         '200': {
           description: 'OK',
           headers: setRefreshCookie,
-          content: json(ok(z.object({ accessToken }))),
+          content: json(ok(refreshResultSchema)),
         },
         '401': errorResponse('Invalid or expired refresh token', 'UNAUTHORIZED'),
       },

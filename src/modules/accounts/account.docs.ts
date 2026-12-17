@@ -23,7 +23,7 @@ const accountUserSchema = z.object({
   avatarUrl: z.string().nullable(),
 });
 
-// рядок з БД + підраховані суми + прапорці — для списку
+// поля рахунку (accountSelect у сервісі) + підраховані суми + прапорці — для списку
 export const accountSchema = z
   .object({
     id: z.uuid(),
@@ -80,7 +80,7 @@ const currencyTotalsSchema = z.object({
   monthExpense: decimal,
 });
 
-const totalBalanceSchema = z
+export const totalBalanceSchema = z
   .object({
     currency: z
       .enum(CURRENCIES)

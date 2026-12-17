@@ -17,13 +17,24 @@ const transactionOrderBy = {
   amount_asc: [{ amount: 'asc' }, { date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<TransactionSort, Prisma.TransactionOrderByWithRelationInput[]>;
 
-// one shape for the list and a single transaction. author is everywhere: in a shared account
-// the list shows who added each transaction, and the client needs it to know which ones an EDITOR may change
-const transactionInclude = {
+// one shape for the list and a single transaction (transactionSchema in transactions.docs.ts).
+// The transaction's own fields are listed one by one too, so a new column stays out of responses
+// until it's added here on purpose. author is everywhere: in a shared account the list shows
+// who added each transaction, and the client needs it to know which ones an EDITOR may change
+const transactionSelect = {
+  id: true,
+  accountId: true,
+  categoryId: true,
+  authorId: true,
+  amount: true,
+  date: true,
+  description: true,
+  createdAt: true,
+  updatedAt: true,
   account: { select: { id: true, name: true, currency: true, icon: true, color: true } },
   category: { select: { id: true, name: true, type: true, icon: true, color: true } },
   author: { select: { id: true, name: true, avatarUrl: true } },
-} satisfies Prisma.TransactionInclude;
+} satisfies Prisma.TransactionSelect;
 
 // the user must be the owner or an editor of the account: a VIEWER only reads.
 // Returns the access, so callers don't load the account again
@@ -122,7 +133,7 @@ export async function getTransactions(userId: string, query: ListTransactionsQue
       orderBy: transactionOrderBy[query.sort],
       skip: (page - 1) * limit,
       take: limit,
-      include: transactionInclude,
+      select: transactionSelect,
     }),
     prisma.transaction.count({ where }),
   ]);
@@ -156,14 +167,14 @@ export async function createTransaction(userId: string, data: CreateTransactionI
       // empty string after trim → null
       description: data.description || null,
     },
-    include: transactionInclude,
+    select: transactionSelect,
   });
 }
 
 export async function getTransactionById(userId: string, transactionId: string) {
   const transaction = await prisma.transaction.findFirst({
     where: { id: transactionId, account: accessibleAccounts(userId) },
-    include: transactionInclude,
+    select: transactionSelect,
   });
   if (!transaction) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
   return transaction;
@@ -228,7 +239,7 @@ export async function updateTransaction(
       // null or empty string clears the description
       ...(data.description !== undefined && { description: data.description || null }),
     },
-    include: transactionInclude,
+    select: transactionSelect,
   });
 }
 

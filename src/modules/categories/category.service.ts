@@ -9,6 +9,20 @@ import type {
   UpdateCategoryInput,
 } from './category.schema.js';
 
+// the fields a client gets (categorySchema in category.docs.ts). Listed one by one, so a new column
+// in the table stays out of responses until it's added here on purpose
+const categorySelect = {
+  id: true,
+  userId: true,
+  name: true,
+  type: true,
+  icon: true,
+  color: true,
+  isDefault: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.CategorySelect;
+
 export async function createDefaultCategories(userId: string, lang: Language) {
   await prisma.category.createMany({
     data: getDefaultCategories(lang).map((c) => ({ ...c, userId })),
@@ -35,6 +49,7 @@ export async function createCategory(userId: string, data: CreateCategoryInput) 
       icon: data.icon ?? null,
       color: data.color ?? null,
     },
+    select: categorySelect,
   });
 }
 
@@ -45,12 +60,14 @@ export async function getCategories(userId: string, query: ListCategoriesQuery) 
       ...(query.type && { type: query.type }),
     },
     orderBy: [{ type: 'asc' }, { name: 'asc' }],
+    select: categorySelect,
   });
 }
 
 export async function getCategoryById(userId: string, categoryId: string) {
   const category = await prisma.category.findFirst({
     where: { id: categoryId, userId },
+    select: categorySelect,
   });
   if (!category) throw AppError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
   return category;
@@ -83,6 +100,7 @@ export async function updateCategory(
       ...(data.icon !== undefined && { icon: data.icon }),
       ...(data.color !== undefined && { color: data.color }),
     },
+    select: categorySelect,
   });
 }
 

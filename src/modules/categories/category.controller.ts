@@ -1,4 +1,7 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { categorySchema } from './category.docs.js';
+import { sendOk } from '../../lib/respond.js';
 import {
   categoryIdParamsSchema,
   createCategorySchema,
@@ -16,26 +19,26 @@ import {
 export async function createCategoryController(req: Request, res: Response) {
   const data = createCategorySchema.parse(req.body);
   const category = await createCategory(req.userId, data);
-  res.status(201).json({ success: true, data: category });
+  sendOk(res, 201, categorySchema, category);
 }
 
 export async function getCategoriesController(req: Request, res: Response) {
   const query = listCategoriesQuerySchema.parse(req.query);
   const categories = await getCategories(req.userId, query);
-  res.status(200).json({ success: true, data: categories });
+  sendOk(res, 200, z.array(categorySchema), categories);
 }
 
 export async function getCategoryController(req: Request, res: Response) {
   const { id } = categoryIdParamsSchema.parse(req.params);
   const category = await getCategoryById(req.userId, id);
-  res.status(200).json({ success: true, data: category });
+  sendOk(res, 200, categorySchema, category);
 }
 
 export async function updateCategoryController(req: Request, res: Response) {
   const { id } = categoryIdParamsSchema.parse(req.params);
   const data = updateCategorySchema.parse(req.body);
   const category = await updateCategory(req.userId, id, data);
-  res.status(200).json({ success: true, data: category });
+  sendOk(res, 200, categorySchema, category);
 }
 
 export async function deleteCategoryController(req: Request, res: Response) {

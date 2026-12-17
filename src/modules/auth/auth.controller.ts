@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import { authResultSchema, refreshResultSchema, userSchema } from './auth.docs.js';
+import { sendOk } from '../../lib/respond.js';
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -36,26 +38,26 @@ export async function registerController(req: Request, res: Response) {
     req.language,
   );
   setRefreshCookie(res, refreshToken);
-  res.status(201).json({ success: true, data: { user, accessToken } });
+  sendOk(res, 201, authResultSchema, { user, accessToken });
 }
 
 export async function loginController(req: Request, res: Response) {
   const data = loginSchema.parse(req.body);
   const { user, accessToken, refreshToken } = await login(data, getSessionMeta(req));
   setRefreshCookie(res, refreshToken);
-  res.status(200).json({ success: true, data: { user, accessToken } });
+  sendOk(res, 200, authResultSchema, { user, accessToken });
 }
 
 export async function refreshController(req: Request, res: Response) {
   const { accessToken, refreshToken } = await refresh(getRefreshToken(req));
   // null — паралельний запит у grace-періоді, новий токен клієнт уже отримав у cookie з першої відповіді
   if (refreshToken) setRefreshCookie(res, refreshToken);
-  res.status(200).json({ success: true, data: { accessToken } });
+  sendOk(res, 200, refreshResultSchema, { accessToken });
 }
 
 export async function meController(req: Request, res: Response) {
   const user = await getCurrentUser(req.userId);
-  res.status(200).json({ success: true, data: user });
+  sendOk(res, 200, userSchema, user);
 }
 
 export async function logoutController(req: Request, res: Response) {

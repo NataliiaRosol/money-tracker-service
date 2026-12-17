@@ -17,6 +17,22 @@ export const errorResponseSchema = errorSchema(ERROR_CODES).meta({ id: 'ErrorRes
 
 export const ok = <T extends z.ZodType>(data: T) => z.object({ success: z.literal(true), data });
 
+export const paginationMetaSchema = z
+  .object({
+    page: z.number().int().meta({ example: 1 }),
+    limit: z.number().int().meta({ example: 20 }),
+    total: z
+      .number()
+      .int()
+      .meta({ description: 'Rows matching the filters, on all pages', example: 57 }),
+    totalPages: z.number().int().meta({ example: 3 }),
+  })
+  .meta({ id: 'PaginationMeta' });
+
+// a page of a list: meta lies next to data, not inside it (see sendPage)
+export const paginated = <T extends z.ZodType>(item: T) =>
+  z.object({ success: z.literal(true), data: z.array(item), meta: paginationMetaSchema });
+
 export const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 
 // дата-час у відповідях (Prisma DateTime → ISO-рядок у JSON).

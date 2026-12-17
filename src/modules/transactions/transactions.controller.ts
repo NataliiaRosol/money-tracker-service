@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import { transactionSchema } from './transactions.docs.js';
+import { sendOk, sendPage } from '../../lib/respond.js';
 import {
   createTransactionSchema,
   listTransactionsQuerySchema,
@@ -15,27 +17,27 @@ import {
 
 export async function getTransactionsController(req: Request, res: Response) {
   const query = listTransactionsQuerySchema.parse(req.query);
-  const { items, meta } = await getTransactions(req.userId, query);
-  res.status(200).json({ success: true, data: items, meta });
+  const page = await getTransactions(req.userId, query);
+  sendPage(res, transactionSchema, page);
 }
 
 export async function createTransactionController(req: Request, res: Response) {
   const data = createTransactionSchema.parse(req.body);
   const transaction = await createTransaction(req.userId, data);
-  res.status(201).json({ success: true, data: transaction });
+  sendOk(res, 201, transactionSchema, transaction);
 }
 
 export async function getTransactionController(req: Request, res: Response) {
   const { id } = transactionIdParamsSchema.parse(req.params);
   const transaction = await getTransactionById(req.userId, id);
-  res.status(200).json({ success: true, data: transaction });
+  sendOk(res, 200, transactionSchema, transaction);
 }
 
 export async function updateTransactionController(req: Request, res: Response) {
   const { id } = transactionIdParamsSchema.parse(req.params);
   const data = updateTransactionSchema.parse(req.body);
   const transaction = await updateTransaction(req.userId, id, data);
-  res.status(200).json({ success: true, data: transaction });
+  sendOk(res, 200, transactionSchema, transaction);
 }
 
 export async function deleteTransactionController(req: Request, res: Response) {

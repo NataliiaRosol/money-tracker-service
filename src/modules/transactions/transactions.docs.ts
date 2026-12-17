@@ -2,7 +2,15 @@ import { z } from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { CURRENCIES } from '../../config/constants.js';
 import { CategoryType } from '../../generated/prisma/enums.js';
-import { dateTime, decimal, errorResponse, json, ok, unauthorized } from '../../docs/common.js';
+import {
+  dateTime,
+  decimal,
+  errorResponse,
+  json,
+  ok,
+  paginated,
+  unauthorized,
+} from '../../docs/common.js';
 import {
   createTransactionSchema,
   listTransactionsQuerySchema,
@@ -10,7 +18,7 @@ import {
   updateTransactionSchema,
 } from './transactions.schema.js';
 
-// короткі рахунок і категорія всередині транзакції (transactionInclude у сервісі)
+// короткі рахунок і категорія всередині транзакції (transactionSelect у сервісі)
 const transactionAccountSchema = z.object({
   id: z.uuid(),
   name: z.string().meta({ example: 'Monobank' }),
@@ -57,27 +65,8 @@ const transactionBaseSchema = z.object({
     .meta({ description: 'Who added the transaction; null if the author was deleted' }),
 });
 
-// один формат для списку, однієї транзакції, створення й оновлення (transactionInclude у сервісі)
+// один формат для списку, однієї транзакції, створення й оновлення (transactionSelect у сервісі)
 export const transactionSchema = transactionBaseSchema.meta({ id: 'Transaction' });
-
-const paginationMetaSchema = z
-  .object({
-    page: z.number().int().meta({ example: 1 }),
-    limit: z.number().int().meta({ example: 20 }),
-    total: z
-      .number()
-      .int()
-      .meta({ description: 'Rows matching the filters, on all pages', example: 57 }),
-    totalPages: z.number().int().meta({ example: 3 }),
-  })
-  .meta({ id: 'PaginationMeta' });
-
-// meta лежить поруч з data, а не всередині (див. getTransactionsController), тому не ok()
-const transactionListResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.array(transactionSchema),
-  meta: paginationMetaSchema,
-});
 
 const transactionNotFound = errorResponse('Transaction not found', 'TRANSACTION_NOT_FOUND');
 // у спільному рахунку VIEWER бачить транзакції, але не може їх створювати, змінювати чи видаляти
@@ -101,7 +90,7 @@ export const transactionPaths: ZodOpenApiPathsObject = {
         'type фільтрує за типом категорії, accountIds — за рахунками (чужі й недоступні просто нічого не дають).',
       requestParams: { query: listTransactionsQuerySchema },
       responses: {
-        '200': { description: 'OK', content: json(transactionListResponseSchema) },
+        '200': { description: 'OK', content: json(paginated(transactionSchema)) },
         '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
         '401': unauthorized,
       },

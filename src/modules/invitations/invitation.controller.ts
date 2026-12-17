@@ -1,4 +1,12 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
+import {
+  accountInvitationSchema,
+  incomingInvitationSchema,
+  sentInvitationSchema,
+} from './invitation.docs.js';
+import { accountDetailsSchema } from '../accounts/account.docs.js';
+import { sendOk } from '../../lib/respond.js';
 import { accountIdParamsSchema } from '../accounts/account.schema.js';
 import {
   accountInvitationParamsSchema,
@@ -21,13 +29,13 @@ export async function createInvitationController(req: Request, res: Response) {
   const { id } = accountIdParamsSchema.parse(req.params);
   const data = createInvitationSchema.parse(req.body);
   const invitation = await createInvitation(req.userId, id, data, req.language);
-  res.status(201).json({ success: true, data: invitation });
+  sendOk(res, 201, accountInvitationSchema, invitation);
 }
 
 export async function getAccountInvitationsController(req: Request, res: Response) {
   const { id } = accountIdParamsSchema.parse(req.params);
   const invitations = await getAccountInvitations(req.userId, id);
-  res.status(200).json({ success: true, data: invitations });
+  sendOk(res, 200, z.array(accountInvitationSchema), invitations);
 }
 
 export async function cancelInvitationController(req: Request, res: Response) {
@@ -40,18 +48,18 @@ export async function cancelInvitationController(req: Request, res: Response) {
 
 export async function getMyInvitationsController(req: Request, res: Response) {
   const invitations = await getMyInvitations(req.userId);
-  res.status(200).json({ success: true, data: invitations });
+  sendOk(res, 200, z.array(incomingInvitationSchema), invitations);
 }
 
 export async function getSentInvitationsController(req: Request, res: Response) {
   const invitations = await getSentInvitations(req.userId);
-  res.status(200).json({ success: true, data: invitations });
+  sendOk(res, 200, z.array(sentInvitationSchema), invitations);
 }
 
 export async function acceptInvitationController(req: Request, res: Response) {
   const { id } = invitationIdParamsSchema.parse(req.params);
   const account = await acceptInvitation(req.userId, id);
-  res.status(200).json({ success: true, data: account });
+  sendOk(res, 200, accountDetailsSchema, account);
 }
 
 export async function declineInvitationController(req: Request, res: Response) {

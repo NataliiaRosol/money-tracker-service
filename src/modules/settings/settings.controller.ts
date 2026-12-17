@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import { userSchema } from '../auth/auth.docs.js';
+import { sendOk } from '../../lib/respond.js';
 import {
   changeEmailSchema,
   changePasswordSchema,
@@ -15,19 +17,19 @@ import {
 export async function updateProfileController(req: Request, res: Response) {
   const data = updateProfileSchema.parse(req.body);
   const user = await updateProfile(req.userId, data);
-  res.status(200).json({ success: true, data: user });
+  sendOk(res, 200, userSchema, user);
 }
 
 export async function setDefaultAccountController(req: Request, res: Response) {
   const data = setDefaultAccountSchema.parse(req.body);
   const user = await setDefaultAccount(req.userId, data);
-  res.status(200).json({ success: true, data: user });
+  sendOk(res, 200, userSchema, user);
 }
 
 export async function changeEmailController(req: Request, res: Response) {
   const data = changeEmailSchema.parse(req.body);
   const user = await changeEmail(req.userId, req.sessionId, data, req.language);
-  res.status(200).json({ success: true, data: user });
+  sendOk(res, 200, userSchema, user);
 }
 
 export async function changePasswordController(req: Request, res: Response) {

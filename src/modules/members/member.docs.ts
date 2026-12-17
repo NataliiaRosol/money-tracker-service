@@ -7,7 +7,7 @@ import { accountIdParamsSchema } from '../accounts/account.schema.js';
 import { memberParamsSchema, updateMemberSchema } from './member.schema.js';
 
 // власник і учасники в одному форматі; власник завжди перший
-const memberSchema = z
+export const memberSchema = z
   .object({
     userId: z.uuid(),
     name: z.string().nullable().meta({ example: 'John Doe' }),

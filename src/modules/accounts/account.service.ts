@@ -85,16 +85,30 @@ const accountUserSelect = {
   avatarUrl: true,
 } satisfies Prisma.UserSelect;
 
-// whose the account is and who it's shared with: every account response carries both
-const accountSharingInclude = {
+// the account's fields a client gets (accountSchema in account.docs.ts), plus whose it is and who it's
+// shared with: every account response carries both. The fields are listed one by one, and the rows are
+// spread into responses as they are, so a new column stays out of them until it's added here on purpose
+const accountSelect = {
+  id: true,
+  ownerId: true,
+  name: true,
+  type: true,
+  currency: true,
+  initialBalance: true,
+  icon: true,
+  color: true,
+  archived: true,
+  includeInTotal: true,
+  createdAt: true,
+  updatedAt: true,
   owner: { select: accountUserSelect },
   members: {
     select: { role: true, user: { select: accountUserSelect } },
     orderBy: { createdAt: 'asc' },
   },
-} satisfies Prisma.AccountInclude;
+} satisfies Prisma.AccountSelect;
 
-type AccountSharing = Prisma.AccountGetPayload<{ include: typeof accountSharingInclude }>;
+type AccountSharing = Prisma.AccountGetPayload<{ select: typeof accountSelect }>;
 
 // sharing fields, the same in the list, a single account and a new one. All members are listed to everyone
 // with access, like GET /accounts/:id/members: the owner sees whom they shared it with, a member sees with whom
@@ -130,7 +144,7 @@ export async function getAccounts(userId: string, query: ListAccountsQuery) {
       ...(query.type && { type: query.type }),
       ...(query.includeArchived === false && { archived: false }),
     },
-    include: accountSharingInclude,
+    select: accountSelect,
     orderBy: [{ archived: 'asc' }, { name: 'asc' }],
   });
 
@@ -217,7 +231,7 @@ export async function getAccountById(userId: string, accountId: string) {
       id: accountId,
       ...accessibleAccounts(userId),
     },
-    include: accountSharingInclude,
+    select: accountSelect,
   });
 
   if (!found) {
@@ -276,9 +290,9 @@ export async function createAccount(userId: string, data: CreateAccountInput) {
       color: data.color ?? null,
       includeInTotal: data.includeInTotal ?? data.type !== 'SAVINGS',
     },
-    // members is always empty here, but the owner has to be loaded anyway, and the same include
+    // members is always empty here, but the owner has to be loaded anyway, and the same select
     // keeps the response in the same shape as getAccountById
-    include: accountSharingInclude,
+    select: accountSelect,
   });
 
   const { owner, members, ...rest } = account;

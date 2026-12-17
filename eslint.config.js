@@ -28,5 +28,23 @@ export default defineConfig(
     files: ['src/config/env.ts', 'prisma/seed.ts'],
     rules: { 'no-console': 'off' },
   },
+  {
+    // a response body goes through sendOk/sendPage: they check it against its docs schema
+    // and strip what the docs don't list. res.status(204).send() has no body, so it stays allowed
+    files: ['src/modules/**/*.controller.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='json']",
+          message: 'Use sendOk/sendPage from src/lib/respond.ts with the schema from *.docs.ts',
+        },
+        {
+          selector: "CallExpression[callee.property.name='send'][arguments.length>0]",
+          message: 'Use sendOk/sendPage from src/lib/respond.ts with the schema from *.docs.ts',
+        },
+      ],
+    },
+  },
   prettierRecommended,
 );
