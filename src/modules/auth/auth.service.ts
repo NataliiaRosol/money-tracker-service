@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { getDefaultCategories } from '../categories/category.defaults.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import { trySendVerificationEmail } from './emailVerification.service.js';
-import { hashPassword, verifyPassword } from './password.js';
+import { hashPassword, verifyPasswordOrDummy } from './password.js';
 import {
   generateToken,
   hashToken,
@@ -96,15 +96,12 @@ export async function login(data: LoginInput, meta: SessionMeta) {
     select: { ...publicUserSelect, passwordHash: true, isBlocked: true },
   });
 
-  // однакова помилка для "немає юзера" і "неправильний пароль",
-  // щоб не можна було перевірити, чи зареєстрований email
-  if (!found) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
+  // "немає юзера", "немає пароля" (passwordHash === null — зареєструвався через Google) і
+  // "неправильний пароль" дають однакову помилку і однаковий час: argon2 працює в кожному випадку
+  // (без справжнього хешу — проти фіктивного), тож не можна перевірити, чи зареєстрований email
+  const isValid = await verifyPasswordOrDummy(found?.passwordHash ?? null, data.password);
+  if (!found || !isValid) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
   const { passwordHash, isBlocked, ...user } = found;
-  // passwordHash === null — юзер зареєструвався через Google, пароля в нього немає
-  if (!passwordHash) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
-
-  const isValid = await verifyPassword(passwordHash, data.password);
-  if (!isValid) throw AppError.unauthorized(INVALID_CREDENTIALS, 'INVALID_CREDENTIALS');
 
   // перевіряємо після пароля, щоб без пароля не можна було дізнатись, що акаунт заблокований
   if (isBlocked) throw AppError.forbidden('User is blocked', 'USER_BLOCKED');

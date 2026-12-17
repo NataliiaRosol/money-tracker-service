@@ -132,6 +132,8 @@ Responses use a common shape:
 
 The refresh token is stored in an `httpOnly` cookie scoped to `/api/auth`, so the frontend must send requests with `credentials: "include"`.
 
+Whether an email is registered: login and password reset don't reveal it. Both give the same response for any email and take the same time: login checks the password against a dummy Argon2 hash when there is no real one, and the reset email is sent in the background. Registration reveals it on purpose (`409 EMAIL_TAKEN`), so the user knows why they can't sign up. Mass probing is held back by the per-IP rate limits on login and registration.
+
 ### Accounts: `/api/accounts` (auth required)
 
 | Method | Path     | Description                                     |
