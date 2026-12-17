@@ -10,7 +10,18 @@ import swaggerUi from 'swagger-ui-express';
 import { openApiDocument } from './docs/openapi.js';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { logger } from './lib/logger.js';
+
+const uuidSchema = z.uuid();
+
+// id запиту з X-Request-Id приймаємо, щоб зв'язати логи клієнта з нашими, але лише якщо це UUID.
+// Заголовок задає клієнт, а id іде і в кожен рядок логу, і назад у відповідь: довгий рядок роздув би логи,
+// чужий формат заважав би їх шукати, а масив (тип заголовка це дозволяє) став би масивом у логах
+// і кількома X-Request-Id у відповіді. Тож усе, що не UUID, замінюємо своїм
+function requestId(header: string | string[] | undefined) {
+  return typeof header === 'string' && uuidSchema.safeParse(header).success ? header : randomUUID();
+}
 
 export function createApp() {
   const app = express();
@@ -18,7 +29,7 @@ export function createApp() {
     pinoHttp({
       logger,
       genReqId: (req, res) => {
-        const id = (req.headers['x-request-id'] as string) ?? randomUUID();
+        const id = requestId(req.headers['x-request-id']);
         res.setHeader('X-Request-Id', id); // фронт зможе показати id при помилці
         return id;
       },
@@ -32,6 +43,8 @@ export function createApp() {
     cors({
       origin: env.FRONTEND_DOMAIN,
       credentials: true,
+      // фронт на іншому origin: без цього браузер не дасть JS прочитати X-Request-Id з відповіді
+      exposedHeaders: ['X-Request-Id'],
     }),
   );
   app.use(cookieParser());
