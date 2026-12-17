@@ -1,7 +1,7 @@
 model Category {
   id        String       @id @default(uuid())
-  userId    String?
-  user      User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String       @db.VarChar(50)
   type      CategoryType
   icon      String? // назва іконки, напр. "shopping-cart"
