@@ -37,14 +37,20 @@ export function createApp() {
   app.use(cookieParser());
   app.use(express.json());
   app.use(language); // req.language from Accept-Language, for emails
-  app.get('/openapi.json', (_req, res) => res.json(openApiDocument));
-  app.use(
-    '/docs',
-    swaggerUi.serve,
-    swaggerUi.setup(openApiDocument, {
-      swaggerOptions: { persistAuthorization: true }, // токен не зникає після перезавантаження
-    }),
-  );
+  // документація потрібна розробникам, а не користувачам: у production вона за замовчуванням вимкнена,
+  // щоб не віддавати всім готову карту API. API_DOCS=true вмикає її там (напр., на staging).
+  // Вимкнена — обидва шляхи отримують звичайний 404 від notFoundHandler
+  const docsEnabled = env.API_DOCS ?? env.NODE_ENV !== 'production';
+  if (docsEnabled) {
+    app.get('/openapi.json', (_req, res) => res.json(openApiDocument));
+    app.use(
+      '/docs',
+      swaggerUi.serve,
+      swaggerUi.setup(openApiDocument, {
+        swaggerOptions: { persistAuthorization: true }, // токен не зникає після перезавантаження
+      }),
+    );
+  }
   app.use('/api', apiRouter);
   app.use(notFoundHandler); // 404
   app.use(errorHandler); // завжди останній

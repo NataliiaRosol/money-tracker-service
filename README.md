@@ -66,6 +66,7 @@ cp .env.example .env
 | `FRONTEND_DOMAIN`   | no       | `http://localhost:5173` | Frontend origin, allowed by CORS                         |
 | `BACKEND_DOMAIN`    | no       | `http://localhost:4000` | Public URL of this API                                   |
 | `LOG_LEVEL`         | no       | `info`                  | `debug`, `info`, `warn` or `error`                       |
+| `API_DOCS`          | no       | off in `production`     | `true`/`false`: Swagger UI (`/docs`), `/openapi.json`    |
 
 Example for local development:
 

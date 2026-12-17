@@ -30,6 +30,9 @@ const envSchema = z.object({
   //   // Опціональні сервіси
   //   REDIS_URL: z.string().url().optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // Swagger UI (/docs) і спека (/openapi.json): true/false, 1/0, yes/no.
+  // Не задано — увімкнені всюди, крім production (див. app.ts)
+  API_DOCS: z.stringbool().optional(),
   SMTP_HOST: z.string().default('smtp.gmail.com'),
   SMTP_PORT: z.coerce.number().int().positive().default(465),
   SMTP_USER: z.string().optional(), // твоя адреса Gmail
