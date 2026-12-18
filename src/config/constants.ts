@@ -1,3 +1,6 @@
+// The product name, as on the frontend: in the emails' header, texts and footer
+export const APP_NAME = 'Lavio';
+
 // Currencies we have exchange rates for
 export const CURRENCIES = ['UAH', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
