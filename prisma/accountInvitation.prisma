@@ -1,0 +1,12 @@
+model AccountInvitation {
+    id        String      @id @default(uuid())
+    accountId String
+    account   Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+    email     String // кого запросили; користувача з таким email може ще не існувати
+    role      AccountRole // EDITOR або VIEWER: OWNER в enum немає
+    expiresAt DateTime
+    createdAt DateTime    @default(now())
+
+    @@unique([accountId, email]) // одне запрошення на людину в один рахунок
+    @@index([email]) // для запиту "мої вхідні запрошення"
+}
