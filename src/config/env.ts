@@ -37,11 +37,12 @@ const envSchema = z.object({
   // Swagger UI (/docs) і спека (/openapi.json): true/false, 1/0, yes/no.
   // Не задано — увімкнені всюди, крім production (див. app.ts)
   API_DOCS: z.stringbool().optional(),
-  SMTP_HOST: z.string().default('smtp.gmail.com'),
-  SMTP_PORT: z.coerce.number().int().positive().default(465),
-  SMTP_USER: z.string().optional(), // твоя адреса Gmail
-  SMTP_PASS: z.string().optional(), // App Password
-  EMAIL_FROM: z.string().default('Money Tracker <no-reply@localhost>'),
+  // Пошта через HTTP API Brevo. Ключ: Brevo → SMTP & API → API Keys, починається з xkeysib-
+  // (SMTP key, xsmtpsib-, тут не підійде). Не задано — листи не надсилаються, а пишуться в лог
+  BREVO_API_KEY: z.string().optional(),
+  // Відправник має бути підтверджений у Brevo (Senders або автентифікований домен), інакше Brevo відхилить лист
+  EMAIL_FROM: z.email().default('no-reply@example.com'),
+  EMAIL_FROM_NAME: z.string().default('Money Tracker'),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -4,3 +4,6 @@ export type Currency = (typeof CURRENCIES)[number];
 
 // Official NBU exchange rates (UAH per 1 unit of currency)
 export const NBU_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json';
+
+// Brevo transactional email API
+export const BREVO_EMAIL_URL = 'https://api.brevo.com/v3/smtp/email';
