@@ -1,0 +1,11 @@
+// official NBU rates, one row per currency per day. Only the exchange-rates job writes here
+// (src/jobs/exchangeRates.ts); requests read the latest day and never call NBU themselves.
+// Old days are kept: two rows a day is nothing, and they allow converting by a past date later
+model ExchangeRate {
+    date      DateTime @db.Date // the day NBU set the rate for
+    currency  String   @db.Char(3) // USD, EUR; UAH isn't stored, its rate is always 1
+    rate      Decimal  @db.Decimal(19, 6) // UAH per 1 unit of the currency
+    updatedAt DateTime @updatedAt
+
+    @@id([date, currency])
+}

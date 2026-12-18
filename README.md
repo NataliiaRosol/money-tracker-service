@@ -8,7 +8,7 @@ REST API backend for **Money Tracker**, a personal finance app for tracking acco
 
 - **Authentication**: email/password registration and login, short-lived JWT access tokens, rotating refresh tokens in an `httpOnly` cookie, server-side sessions with revocation and refresh-token reuse detection
 - **Accounts**: CRUD for cards, cash, savings and other accounts, with archiving and an "include in total" flag
-- **Total balance**: sum across accounts converted to the user's base currency using official [NBU](https://bank.gov.ua/) exchange rates (UAH, USD, EUR)
+- **Total balance**: sum across accounts converted to the user's base currency using official [NBU](https://bank.gov.ua/) exchange rates (UAH, USD, EUR). A background job fetches the rates hourly and stores them in the database, so requests never wait for NBU and keep working on the last saved rates while it's down
 - **Categories**: income and expense categories, with a default set created for every new user
 - **Transactions**: CRUD, plus filtering by account, category, type, date range, amount range and text search, with pagination
 - **Security**: Argon2 password hashing, rate limiting on login and registration, request validation with Zod
@@ -165,6 +165,12 @@ Whether an email is registered: login and password reset don't reveal it. Both g
 | PATCH  | `/:id` | Update a transaction |
 | DELETE | `/:id` | Delete a transaction |
 
+### Rates: `/api/rates` (auth required)
+
+| Method | Path | Description                                            |
+| ------ | ---- | ------------------------------------------------------ |
+| GET    | `/`  | Latest saved NBU rates (UAH per 1 unit) and their date |
+
 Query parameters for `GET /api/transactions` (all optional, ranges are inclusive):
 
 | Param                    | Example                   |
@@ -189,7 +195,8 @@ prisma/
 src/
   config/             # env validation, constants
   errors/             # AppError
-  lib/                # Prisma client, currency rates
+  jobs/               # scheduled tasks: cleanup of expired records, NBU rates
+  lib/                # Prisma client, currency conversion
   middlewares/        # auth, rate limiting, error handling
   modules/
     auth/             # routes, controller, service, schemas

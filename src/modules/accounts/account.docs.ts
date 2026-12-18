@@ -6,6 +6,11 @@ import { dateTime, decimal, errorResponse, json, ok, unauthorized } from '../../
 import { categorySchema } from '../categories/category.docs.js';
 import { listCategoriesQuerySchema } from '../categories/category.schema.js';
 import {
+  currencyRatesExample,
+  currencyRatesSchema,
+  ratesUnavailable,
+} from '../rates/rates.docs.js';
+import {
   accountIdParamsSchema,
   createAccountSchema,
   listAccountsQuerySchema,
@@ -95,15 +100,12 @@ export const totalBalanceSchema = z
     byCurrency: z
       .array(currencyTotalsSchema)
       .meta({ description: 'Sums per currency, before conversion' }),
-    rates: z
-      .record(z.enum(CURRENCIES), decimal)
-      .nullable()
-      .meta({
-        description:
-          'NBU rates: UAH per 1 unit of the currency. ' +
-          'null when every account is in the base currency, so nothing was converted',
-        example: { UAH: '1', USD: '41.25', EUR: '48.1' },
-      }),
+    rates: currencyRatesSchema.nullable().meta({
+      description:
+        'The NBU rates the total was converted by (the same as GET /rates): UAH per 1 unit of the currency. ' +
+        'null when every account is in the base currency, so nothing was converted',
+      example: currencyRatesExample,
+    }),
     ratesDate: z.iso
       .date()
       .nullable()
@@ -156,16 +158,13 @@ export const accountPaths: ZodOpenApiPathsObject = {
       summary: 'Загальний баланс',
       description:
         'Баланс і доходи/витрати за поточний місяць по неархівних рахунках з includeInTotal=true, ' +
-        'переведені в базову валюту юзера за курсом НБУ (кеш на годину). ' +
-        'Курси запитуються лише тоді, коли є рахунок у валюті, відмінній від базової; ' +
-        'інакше rates і ratesDate — null.',
+        'переведені в базову валюту юзера за останніми збереженими курсами НБУ (тими самими, що в GET /rates). ' +
+        'Курси потрібні лише тоді, коли є рахунок у валюті, відмінній від базової; ' +
+        'інакше rates і ratesDate — null, і 503 бути не може.',
       responses: {
         '200': { description: 'OK', content: json(ok(totalBalanceSchema)) },
         '401': unauthorized,
-        '503': errorResponse(
-          'Exchange rates are needed (an account is not in the base currency) but NBU is unavailable and there are no cached rates',
-          'RATES_UNAVAILABLE',
-        ),
+        '503': ratesUnavailable,
       },
     },
   },

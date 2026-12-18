@@ -1,96 +1,45 @@
-import { z } from 'zod';
-import { CURRENCIES, NBU_URL, type Currency } from '../config/constants.js';
+import { CURRENCIES, type Currency } from '../config/constants.js';
 import { AppError } from '../errors/AppError.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { logger } from './logger.js';
-
-// NBU sets the official rate once a day, so an hour-old rate is still current
-const CACHE_TTL_MS = 60 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 5000;
-// After a failed request NBU isn't asked again for a while: when it's down, every request
-// would otherwise wait up to FETCH_TIMEOUT_MS just to fall back to the stale rates
-const RETRY_PAUSE_MS = 60 * 1000;
-
-const nbuResponseSchema = z.array(
-  z.object({
-    cc: z.string(),
-    rate: z.number().positive(),
-    exchangedate: z.string(), // DD.MM.YYYY
-  }),
-);
+import { prisma } from './prisma.js';
 
 export type ExchangeRates = {
   // price of 1 unit of the currency in UAH
   uah: Record<Currency, Prisma.Decimal>;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD, the day NBU set the rates for
 };
 
-// In-memory: lost on restart, which is fine since it's refetched on the first request
-let cache: { rates: ExchangeRates; fetchedAt: number } | null = null;
+const ratesUnavailable = (message: string) =>
+  AppError.serviceUnavailable(message, 'RATES_UNAVAILABLE');
 
-async function fetchNbuRates(): Promise<ExchangeRates> {
-  const res = await fetch(NBU_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`NBU responded with ${res.status}`);
-
-  const items = nbuResponseSchema.parse(await res.json());
-  const usd = items.find((i) => i.cc === 'USD');
-  const eur = items.find((i) => i.cc === 'EUR');
-  if (!usd || !eur) throw new Error('NBU response has no USD or EUR rate');
-
-  const [day, month, year] = usd.exchangedate.split('.');
-  return {
-    uah: {
-      UAH: new Prisma.Decimal(1),
-      USD: new Prisma.Decimal(usd.rate),
-      EUR: new Prisma.Decimal(eur.rate),
-    },
-    date: `${year}-${month}-${day}`,
-  };
-}
-
-// The NBU request in progress: requests that come while it runs wait for it instead of sending their own
-let inFlight: Promise<ExchangeRates> | null = null;
-let lastFailedAt: number | null = null;
-
+// The latest saved rates. Requests never call NBU: the exchange-rates job keeps the table up to date
+// (jobs/exchangeRates.ts), so a slow or down NBU makes the rates older, not the requests slower or failing.
+// 503 only while nothing is saved yet: the job has never succeeded since the database was created
 export async function getExchangeRates(): Promise<ExchangeRates> {
-  if (cache && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
-    return cache.rates;
-  }
-
-  if (lastFailedAt !== null && Date.now() - lastFailedAt < RETRY_PAUSE_MS) {
-    return fallbackRates();
-  }
-
-  // cleared once settled, so the next refresh (after the TTL,
-  // or after the pause that follows a failure) sends a new request
-  inFlight ??= refreshRates().finally(() => {
-    inFlight = null;
+  const latest = await prisma.exchangeRate.findFirst({
+    orderBy: { date: 'desc' },
+    select: { date: true },
   });
-  return inFlight;
-}
+  if (!latest) throw ratesUnavailable('No exchange rates have been saved yet');
 
-async function refreshRates(): Promise<ExchangeRates> {
-  try {
-    const rates = await fetchNbuRates();
-    cache = { rates, fetchedAt: Date.now() };
-    return rates;
-  } catch (err) {
-    lastFailedAt = Date.now();
-    logger.warn(
-      { err, hasStaleRates: Boolean(cache), retryInMs: RETRY_PAUSE_MS },
-      'Failed to fetch NBU exchange rates',
-    );
-    return fallbackRates();
-  }
-}
+  const rows = await prisma.exchangeRate.findMany({
+    where: { date: latest.date },
+    select: { currency: true, rate: true },
+  });
+  const date = latest.date.toISOString().slice(0, 10);
 
-// stale rates are better than no total at all
-function fallbackRates(): ExchangeRates {
-  if (cache) return cache.rates;
-  throw AppError.serviceUnavailable(
-    'Exchange rates are temporarily unavailable',
-    'RATES_UNAVAILABLE',
-  );
+  // the job saves every currency of a day in one transaction, so a row can be missing only
+  // for a currency added to CURRENCIES after the last run: it appears with the next one
+  const rateOf = (currency: Currency) => {
+    const row = rows.find((r) => r.currency === currency);
+    if (!row) throw ratesUnavailable(`No ${currency} rate saved for ${date}`);
+    return row.rate;
+  };
+
+  return {
+    uah: { UAH: new Prisma.Decimal(1), USD: rateOf('USD'), EUR: rateOf('EUR') },
+    date,
+  };
 }
 
 function isCurrency(value: string): value is Currency {

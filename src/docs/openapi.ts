@@ -7,6 +7,7 @@ import { categoryPaths } from '../modules/categories/category.docs.js';
 import { settingsPaths } from '../modules/settings/settings.docs.js';
 import { invitationPaths } from '../modules/invitations/invitation.docs.js';
 import { memberPaths } from '../modules/members/member.docs.js';
+import { ratesPaths } from '../modules/rates/rates.docs.js';
 
 export const openApiDocument = createDocument({
   openapi: '3.1.0',
@@ -27,5 +28,6 @@ export const openApiDocument = createDocument({
     ...settingsPaths,
     ...invitationPaths,
     ...memberPaths,
+    ...ratesPaths,
   },
 });

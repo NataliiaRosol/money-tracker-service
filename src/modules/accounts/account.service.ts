@@ -174,8 +174,8 @@ export async function getTotalBalance(userId: string) {
     }),
   ]);
 
-  // NBU is asked only when there is something to convert: if every account is in the base currency,
-  // the total doesn't depend on rates and shouldn't fail when NBU is down
+  // rates are read only when there is something to convert: if every account is in the base currency,
+  // the total doesn't depend on them and works even before the first rates are saved
   const needsRates = accounts.some((a) => a.currency !== user.baseCurrency);
   const [totalsOf, rates] = await Promise.all([
     getAccountTotals(accounts.map((a) => a.id)),
