@@ -67,6 +67,9 @@ cp .env.example .env
 | `BACKEND_DOMAIN`    | no       | `http://localhost:4000` | Public URL of this API                                   |
 | `LOG_LEVEL`         | no       | `info`                  | `debug`, `info`, `warn` or `error`                       |
 | `API_DOCS`          | no       | off in `production`     | `true`/`false`: Swagger UI (`/docs`), `/openapi.json`    |
+| `BREVO_API_KEY`     | no       | —                       | Brevo API key; not set: emails are printed to the log    |
+| `EMAIL_FROM`        | no       | `no-reply@example.com`  | Sender address, must be verified in Brevo                |
+| `EMAIL_FROM_NAME`   | no       | `Money Tracker`         | Sender name                                              |
 
 Example for local development:
 
