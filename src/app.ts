@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { apiRouter } from './routes/index.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { notFoundHandler } from './middlewares/notFoundHandler.js';
@@ -25,6 +26,10 @@ function requestId(header: string | string[] | undefined) {
 
 export function createApp() {
   const app = express();
+  // за проксі з'єднання приходить від нього, і без цього req.ip у всіх однаковий — IP проксі:
+  // rate limit по IP стає одним спільним лічильником на всіх, а в сесії пишеться адреса проксі.
+  // Тут точна кількість проксі, а не true: з true клієнт підставить будь-який IP у X-Forwarded-For
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(
     pinoHttp({
       logger,
@@ -39,6 +44,9 @@ export function createApp() {
       autoLogging: { ignore: (req) => req.url?.startsWith('/docs') || req.url === '/api/health' },
     }),
   );
+  // заголовки безпеки (HSTS, nosniff, CSP, заборона iframe...) і без X-Powered-By.
+  // Стоїть до всіх роутів, щоб їх отримали всі відповіді, зокрема 404 і помилки
+  app.use(helmet());
   app.use(
     cors({
       origin: env.FRONTEND_DOMAIN,

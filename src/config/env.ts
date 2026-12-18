@@ -26,6 +26,10 @@ const envSchema = z.object({
     .url()
     .default('http://localhost:4000')
     .transform((u) => new URL(u).origin),
+  // Скільки reverse proxy стоїть перед застосунком (балансувальник хостингу, nginx, Cloudflare).
+  // Express бере req.ip і req.protocol із X-Forwarded-*, яке дописали саме ці проксі.
+  // 0 — проксі немає (локально), заголовки ігноруються. Більше, ніж є насправді, — клієнт зможе підробити свій IP
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
   //   // Опціональні сервіси
   //   REDIS_URL: z.string().url().optional(),
