@@ -8,7 +8,6 @@ const DAY_MS = 24 * HOUR_MS;
 
 const at = (ms: number) => new Date(NOW.getTime() + ms);
 
-
 const active = {
   revokedAt: null,
   expiresAt: at(30 * DAY_MS),
