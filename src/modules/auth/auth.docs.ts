@@ -21,6 +21,7 @@ export const userSchema = z
     emailVerifiedAt: dateTime.nullable(),
     baseCurrency: z.string().meta({ example: 'UAH' }),
     defaultAccountId: z.uuid().nullable(),
+    isDemo: z.boolean().meta({ description: 'Спільний демо-юзер', example: false }),
     createdAt: dateTime,
     updatedAt: dateTime,
   })
@@ -84,6 +85,27 @@ export const authPaths: ZodOpenApiPathsObject = {
         '400': errorResponse('Validation error', 'VALIDATION_ERROR'),
         '401': errorResponse('Invalid email or password', 'INVALID_CREDENTIALS'),
         '403': errorResponse('User is blocked', 'USER_BLOCKED'),
+        '429': errorResponse('Too many attempts', 'TOO_MANY_REQUESTS'),
+      },
+    },
+  },
+
+  '/auth/demo': {
+    post: {
+      tags: ['Auth'],
+      summary: 'Увійти як демо-юзер',
+      description:
+        'Без тіла запиту. Демо-юзер спільний для всіх, його дані скидаються щодня і при старті сервера. ' +
+        'Не може змінювати email і пароль, надсилати, приймати й відхиляти запрошення (DEMO_RESTRICTED). ' +
+        'Ліміт: 20 запитів на годину з одного IP.',
+      security: [],
+      responses: {
+        '200': {
+          description: 'OK',
+          headers: setRefreshCookie,
+          content: json(ok(authResultSchema)),
+        },
+        '404': errorResponse('Demo is not available', 'DEMO_UNAVAILABLE'),
         '429': errorResponse('Too many attempts', 'TOO_MANY_REQUESTS'),
       },
     },

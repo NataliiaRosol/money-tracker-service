@@ -1,3 +1,5 @@
+import { DEMO_USER_ID } from '../../config/constants.js';
+import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import type { Prisma, Session } from '../../generated/prisma/client.js';
 import type { Language } from '../../lib/i18n.js';
@@ -38,6 +40,7 @@ export const publicUserSelect = {
   emailVerifiedAt: true,
   baseCurrency: true,
   defaultAccountId: true,
+  isDemo: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.UserSelect;
@@ -105,6 +108,19 @@ export async function login(data: LoginInput, meta: SessionMeta) {
 
   // перевіряємо після пароля, щоб без пароля не можна було дізнатись, що акаунт заблокований
   if (isBlocked) throw AppError.forbidden('User is blocked', 'USER_BLOCKED');
+
+  const tokens = await createSession(user.id, meta);
+  return { user, ...tokens };
+}
+
+export async function loginDemo(meta: SessionMeta) {
+  const user = env.DEMO_ENABLED
+    ? await prisma.user.findUnique({
+        where: { id: DEMO_USER_ID, isDemo: true, isBlocked: false },
+        select: publicUserSelect,
+      })
+    : null;
+  if (!user) throw AppError.notFound('Demo is not available', 'DEMO_UNAVAILABLE');
 
   const tokens = await createSession(user.id, meta);
   return { user, ...tokens };

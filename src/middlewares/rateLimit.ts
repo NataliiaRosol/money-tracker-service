@@ -29,6 +29,13 @@ export const registerLimiter = rateLimit({
   limit: 10,
 });
 
+// every successful request creates a session
+export const demoLoginLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: HOUR,
+  limit: 20,
+});
+
 export const passwordCheckLimiter = rateLimit({
   ...baseOptions,
   windowMs: 15 * MINUTE,

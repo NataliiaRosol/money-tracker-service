@@ -77,14 +77,20 @@ export const sentInvitationSchema = z
   .meta({ id: 'SentInvitation' });
 
 const ownerOrNotVerified = errorResponse(
-  "The user isn't the account owner, or their email isn't verified",
+  "The user isn't the account owner, their email isn't verified, or it's the demo user",
   'NOT_ACCOUNT_OWNER',
   'EMAIL_NOT_VERIFIED',
+  'DEMO_RESTRICTED',
 );
 const notOwner = errorResponse("The user isn't the account owner", 'NOT_ACCOUNT_OWNER');
 const notVerified = errorResponse(
   "The user's email isn't verified: invitations are matched by email",
   'EMAIL_NOT_VERIFIED',
+);
+const notVerifiedOrDemo = errorResponse(
+  "The user's email isn't verified, or it's the demo user",
+  'EMAIL_NOT_VERIFIED',
+  'DEMO_RESTRICTED',
 );
 const invitationNotFound = errorResponse(
   'Invitation not found, expired, or sent to another email',
@@ -209,7 +215,7 @@ export const invitationPaths: ZodOpenApiPathsObject = {
           'ACCOUNT_ARCHIVED',
         ),
         '401': unauthorized,
-        '403': notVerified,
+        '403': notVerifiedOrDemo,
         '404': invitationNotFound,
         '409': errorResponse(
           'The user already has access to the account: the invitation was canceled',
@@ -229,7 +235,7 @@ export const invitationPaths: ZodOpenApiPathsObject = {
         '204': { description: 'Declined' },
         '400': invalidId,
         '401': unauthorized,
-        '403': notVerified,
+        '403': notVerifiedOrDemo,
         '404': errorResponse(
           'Invitation not found or sent to another email',
           'INVITATION_NOT_FOUND',
