@@ -15,12 +15,13 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   // тому перевіряємо, що сесія ще жива — інакше відкликання спрацювало б тільки через JWT_EXPIRES_IN
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
-    include: { user: { select: { isBlocked: true } } },
+    include: { user: { select: { isBlocked: true, isDemo: true } } },
   });
   if (!session || !isSessionActive(session))
     throw AppError.unauthorized('Session expired or revoked');
 
   req.userId = userId;
   req.sessionId = sessionId;
+  req.isDemo = session.user.isDemo;
   next();
 };

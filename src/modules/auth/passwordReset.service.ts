@@ -40,12 +40,12 @@ async function sendPasswordResetEmail(user: UserToReset, lang: Language) {
 export async function requestPasswordReset(email: string, lang: Language) {
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, isBlocked: true },
+    select: { id: true, email: true, isBlocked: true, isDemo: true },
   });
   // a blocked user can't log in anyway, so a new password is useless to them.
   // passwordHash === null (signed up via Google) is allowed: owning the inbox is the proof,
   // the user just gets a password in addition to Google
-  if (!user || user.isBlocked) return;
+  if (!user || user.isBlocked || user.isDemo) return;
 
   // not awaited: sending takes a second or two, and a slower response for registered emails
   // would give them away just the same. Errors only go to the log — the response is already sent

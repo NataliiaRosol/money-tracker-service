@@ -1,4 +1,6 @@
+import { APP_NAME } from '../../config/constants.js';
 import type { AccountRole } from '../../generated/prisma/enums.js';
+import { emphasis, renderEmail } from '../../lib/emailLayout.js';
 import type { Language } from '../../lib/i18n.js';
 
 // account and owner names are typed by users: without escaping, a name like <a href="…">…</a>
@@ -30,10 +32,10 @@ type InvitationTexts = {
 const texts: Record<Language, InvitationTexts> = {
   uk: {
     // fixed subject: user-typed names stay out of the email headers
-    subject: 'Вас запросили до спільного рахунку — Money Tracker',
+    subject: `Вас запросили до спільного рахунку — ${APP_NAME}`,
     title: 'Запрошення до спільного рахунку',
     intro: (inviterName, accountName) =>
-      `${inviterName} запрошує вас до рахунку «${accountName}» у Money Tracker.`,
+      `${inviterName} запрошує вас до рахунку «${accountName}» у ${APP_NAME}.`,
     role: (roleText) => `Ваша роль — ${roleText}.`,
     roles: {
       EDITOR: 'редактор: зможете додавати й змінювати транзакції',
@@ -41,15 +43,15 @@ const texts: Record<Language, InvitationTexts> = {
     },
     button: 'Переглянути запрошення',
     expiry: (days) =>
-      `Запрошення дійсне ${days} дн. Щоб прийняти його, увійдіть або зареєструйтеся з цією адресою email і підтвердіть її.
-                  Якщо ви не чекали на це запрошення — просто проігноруйте лист.`,
+      `Запрошення дійсне ${days} дн. Щоб прийняти його, увійдіть або зареєструйтеся з цією адресою email і підтвердіть її. ` +
+      'Якщо ви не чекали на це запрошення — просто проігноруйте лист.',
     fallback: 'Якщо кнопка не працює, скопіюйте посилання в браузер:',
   },
   en: {
-    subject: "You've been invited to a shared account — Money Tracker",
+    subject: `You've been invited to a shared account — ${APP_NAME}`,
     title: 'Invitation to a shared account',
     intro: (inviterName, accountName) =>
-      `${inviterName} invites you to the account “${accountName}” in Money Tracker.`,
+      `${inviterName} invites you to the account “${accountName}” in ${APP_NAME}.`,
     role: (roleText) => `Your role: ${roleText}.`,
     roles: {
       EDITOR: 'editor — you can add and change transactions',
@@ -57,8 +59,8 @@ const texts: Record<Language, InvitationTexts> = {
     },
     button: 'View invitation',
     expiry: (days) =>
-      `The invitation is valid for ${days} ${days === 1 ? 'day' : 'days'}. To accept it, log in or sign up with this email address and confirm it.
-                  If you weren't expecting this invitation, just ignore this message.`,
+      `The invitation is valid for ${days} ${days === 1 ? 'day' : 'days'}. To accept it, log in or sign up with this email address and confirm it. ` +
+      "If you weren't expecting this invitation, just ignore this message.",
     fallback: "If the button doesn't work, copy the link into your browser:",
   },
 };
@@ -71,42 +73,21 @@ type InvitationEmailData = {
   ttlDays: number;
 };
 
-// inline styles and tables only, as in emailVerification.template.ts: many email clients strip <style>
+// the layout and the styles are shared by all emails: lib/emailLayout.ts
 export function invitationEmail(
   { link, inviterName, accountName, role, ttlDays }: InvitationEmailData,
   lang: Language,
 ) {
   const t = texts[lang];
-  const html = `<!doctype html>
-<html lang="${lang}">
-  <body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;">
-            <tr>
-              <td style="padding:32px;">
-                <h1 style="margin:0 0 16px;font-size:22px;">${t.title}</h1>
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.5;">
-                  ${t.intro(escapeHtml(inviterName), escapeHtml(accountName))}
-                  ${t.role(t.roles[role])}
-                </p>
-                <a href="${link}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">
-                  ${t.button}
-                </a>
-                <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#71717a;">
-                  ${t.expiry(ttlDays)}
-                </p>
-                <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa;word-break:break-all;">
-                  ${t.fallback}<br>${link}
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const intro = t.intro(emphasis(escapeHtml(inviterName)), emphasis(escapeHtml(accountName)));
+  const html = renderEmail({
+    lang,
+    title: t.title,
+    intro: `${intro} ${t.role(t.roles[role])}`,
+    button: t.button,
+    link,
+    note: t.expiry(ttlDays),
+    fallback: t.fallback,
+  });
   return { subject: t.subject, html };
 }

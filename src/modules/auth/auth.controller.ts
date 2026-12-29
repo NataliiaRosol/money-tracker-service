@@ -11,6 +11,7 @@ import {
 import {
   getCurrentUser,
   login,
+  loginDemo,
   logout,
   refresh,
   register,
@@ -44,6 +45,12 @@ export async function registerController(req: Request, res: Response) {
 export async function loginController(req: Request, res: Response) {
   const data = loginSchema.parse(req.body);
   const { user, accessToken, refreshToken } = await login(data, getSessionMeta(req));
+  setRefreshCookie(res, refreshToken);
+  sendOk(res, 200, authResultSchema, { user, accessToken });
+}
+
+export async function demoLoginController(req: Request, res: Response) {
+  const { user, accessToken, refreshToken } = await loginDemo(getSessionMeta(req));
   setRefreshCookie(res, refreshToken);
   sendOk(res, 200, authResultSchema, { user, accessToken });
 }

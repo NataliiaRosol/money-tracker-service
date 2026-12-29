@@ -1,6 +1,7 @@
 // src/config/env.ts
 import 'dotenv/config';
 import { z } from 'zod';
+import { APP_NAME } from './constants.js';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -37,12 +38,14 @@ const envSchema = z.object({
   // Swagger UI (/docs) і спека (/openapi.json): true/false, 1/0, yes/no.
   // Не задано — увімкнені всюди, крім production (див. app.ts)
   API_DOCS: z.stringbool().optional(),
+  // Демо-юзер: вхід через POST /auth/demo і щоденне скидання його даних
+  DEMO_ENABLED: z.stringbool().default(false),
   // Пошта через HTTP API Brevo. Ключ: Brevo → SMTP & API → API Keys, починається з xkeysib-
   // (SMTP key, xsmtpsib-, тут не підійде). Не задано — листи не надсилаються, а пишуться в лог
   BREVO_API_KEY: z.string().optional(),
   // Відправник має бути підтверджений у Brevo (Senders або автентифікований домен), інакше Brevo відхилить лист
   EMAIL_FROM: z.email().default('no-reply@example.com'),
-  EMAIL_FROM_NAME: z.string().default('Money Tracker'),
+  EMAIL_FROM_NAME: z.string().default(APP_NAME),
 });
 
 const parsed = envSchema.safeParse(process.env);

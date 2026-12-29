@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import cron from 'node-cron';
 import { cleanupExpired } from './jobs/cleanup.js';
+import { resetDemo } from './jobs/demo.js';
 import { refreshExchangeRates } from './jobs/exchangeRates.js';
 import { logger } from './lib/logger.js';
 
@@ -24,6 +25,10 @@ function runExchangeRates() {
   refreshExchangeRates().catch((err) => logger.warn({ err }, 'Exchange rates update failed'));
 }
 
+function runDemoReset() {
+  resetDemo().catch((err) => logger.error({ err }, 'Demo reset failed'));
+}
+
 const app = createApp();
 
 app.listen(env.PORT, () => {
@@ -32,4 +37,8 @@ app.listen(env.PORT, () => {
   cron.schedule('0 4 * * *', runCleanup, { timezone: 'Europe/Kyiv' });
   runExchangeRates(); // on start too: a new database has no rates, and the server may have been down for days
   cron.schedule('5 * * * *', runExchangeRates, { timezone: 'Europe/Kyiv' }); // every hour at :05
+  if (env.DEMO_ENABLED) {
+    runDemoReset(); // on start too: creates the demo user on the first run
+    cron.schedule('10 4 * * *', runDemoReset, { timezone: 'Europe/Kyiv' });
+  }
 });

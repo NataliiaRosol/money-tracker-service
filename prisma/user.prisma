@@ -12,6 +12,7 @@ model User {
     defaultAccountId String?
     defaultAccount   Account?   @relation("UserDefaultAccount", fields: [defaultAccountId], references: [id], onDelete: SetNull)
     isBlocked        Boolean    @default(false)
+    isDemo           Boolean    @default(false) // the shared demo user, see modules/demo
     createdAt        DateTime   @default(now())
     updatedAt        DateTime   @updatedAt
 

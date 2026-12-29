@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  demoLoginLimiter,
   emailSendLimiter,
   loginLimiter,
   passwordResetEmailLimiter,
@@ -8,6 +9,7 @@ import {
 } from '../../middlewares/rateLimit.js';
 import { requireAuth } from '../../middlewares/requireAuth.js';
 import {
+  demoLoginController,
   forgotPasswordController,
   loginController,
   logoutController,
@@ -23,6 +25,7 @@ export const authRouter = Router();
 
 authRouter.post('/register', registerLimiter, registerController);
 authRouter.post('/login', loginLimiter, loginController);
+authRouter.post('/demo', demoLoginLimiter, demoLoginController);
 authRouter.post('/refresh', refreshController);
 authRouter.post('/logout', logoutController);
 authRouter.get('/me', requireAuth, meController);

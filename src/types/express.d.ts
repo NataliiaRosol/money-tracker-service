@@ -5,6 +5,7 @@ declare global {
     interface Request {
       userId: string;
       sessionId: string;
+      isDemo: boolean;
       language: Language; // set by the language middleware, see lib/i18n.ts
     }
   }

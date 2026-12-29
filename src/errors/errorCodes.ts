@@ -25,6 +25,8 @@ export const ERROR_CODES = [
   'EMAIL_ALREADY_VERIFIED',
   'INVALID_RESET_LINK',
   'EMAIL_SEND_FAILED',
+  'DEMO_UNAVAILABLE', // demo login is turned off or the demo user isn't created yet
+  'DEMO_RESTRICTED', // the demo user tries something that would affect other visitors or send emails
 
   // settings
   'PASSWORD_NOT_SET',
