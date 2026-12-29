@@ -17,10 +17,6 @@ const transactionOrderBy = {
   amount_asc: [{ amount: 'asc' }, { date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<TransactionSort, Prisma.TransactionOrderByWithRelationInput[]>;
 
-// one shape for the list and a single transaction (transactionSchema in transactions.docs.ts).
-// The transaction's own fields are listed one by one too, so a new column stays out of responses
-// until it's added here on purpose. author is everywhere: in a shared account the list shows
-// who added each transaction, and the client needs it to know which ones an EDITOR may change
 const transactionSelect = {
   id: true,
   accountId: true,
@@ -49,10 +45,6 @@ async function assertCanEdit(userId: string, accountId: string) {
   return access;
 }
 
-// changing or deleting an existing transaction: a VIEWER changes nothing, an EDITOR only the transactions
-// they added, the owner any in their account. authorId is null if the author was deleted: then only the owner can.
-// An archived account is frozen: nobody, not even the owner, changes or deletes its transactions until it's unarchived.
-// Rights are checked first: a VIEWER gets 403, not a hint about the account's state
 async function assertCanModifyTransaction(
   userId: string,
   transaction: { accountId: string; authorId: string | null },
@@ -71,8 +63,6 @@ async function assertCanModifyTransaction(
     );
 }
 
-// the user can edit the account, and it must not be archived: an archived account is frozen and takes no new transactions.
-// Returns the owner and the currency: the category and a move are checked against them
 async function assertAccountWritable(userId: string, accountId: string) {
   const { archived, ownerId, currency } = await assertCanEdit(userId, accountId);
   if (archived)
@@ -98,8 +88,6 @@ async function resolveAccountId(userId: string, accountId: string | undefined) {
   return user.defaultAccountId;
 }
 
-// a transaction uses the categories of its account's owner, so in a shared account everyone picks
-// from one list (GET /accounts/:id/categories). Income/expense comes from the category, so the transaction gets its type from here
 async function assertCategoryExists(ownerId: string, categoryId: string) {
   const category = await prisma.category.findFirst({
     where: { id: categoryId, userId: ownerId },
@@ -152,8 +140,6 @@ export async function getTransactions(userId: string, query: ListTransactionsQue
 export async function createTransaction(userId: string, data: CreateTransactionInput) {
   const accountId = await resolveAccountId(userId, data.accountId);
 
-  // the default account is checked too: ownership and archived state could change since it was set.
-  // One after the other: the category must belong to the account's owner, known only after this check
   const { ownerId } = await assertAccountWritable(userId, accountId);
   await assertCategoryExists(ownerId, data.categoryId);
 
@@ -185,8 +171,6 @@ export async function updateTransaction(
   transactionId: string,
   data: UpdateTransactionInput,
 ) {
-  // accessibleAccounts only proves the user can see it, so accountId and authorId are needed for the checks below,
-  // and the owner and currency for the move checks
   const transaction = await prisma.transaction.findFirst({
     where: { id: transactionId, account: accessibleAccounts(userId) },
     select: {
@@ -206,7 +190,6 @@ export async function updateTransaction(
       data.accountId !== transaction.accountId &&
       assertAccountWritable(userId, data.accountId),
     // check only what changes; undefined means the field is not being updated.
-    // The current owner is right even on a move: a move can't change the owner (checked below)
     data.categoryId !== undefined &&
       assertCategoryExists(transaction.account.ownerId, data.categoryId),
   ]);
@@ -253,7 +236,6 @@ export async function deleteTransaction(userId: string, transactionId: string) {
   // a VIEWER sees the transaction but can't delete it, an EDITOR deletes only their own
   await assertCanModifyTransaction(userId, transaction);
 
-  // deleteMany, not delete: it doesn't throw if the transaction was deleted in the meantime
   const { count } = await prisma.transaction.deleteMany({ where: { id: transactionId } });
   if (count === 0) throw AppError.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
 }
